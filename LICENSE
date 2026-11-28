@@ -1,0 +1,19 @@
+Copyright (c) 2026 The Complete or Silent authors. All rights reserved.
+
+This repository, including its source code, benchmarks, data cards, documentation and
+paper drafts, is proprietary and unpublished research work.
+
+No licence is granted. Without prior written permission from the copyright holders you
+may not use, copy, modify, merge, publish, distribute, sublicense, sell, train models on,
+or create derivative works from any part of this repository, in whole or in part.
+
+Access to this repository, whether granted or accidental, does not grant any of these
+rights. Reviewers of a submitted paper may run the code solely to evaluate that
+submission, and must delete it afterwards.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO
+EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM
+THE SOFTWARE OR ITS USE.
+
+Third-party material keeps its own licence: CUAD (CC BY 4.0), Project Gutenberg texts
+(Project Gutenberg licence), and the Python packages listed in pyproject.toml.
