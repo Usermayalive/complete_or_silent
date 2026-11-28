@@ -63,6 +63,11 @@ CLAUDE_PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0
                  "claude-haiku-4-5": (1.0, 5.0), "claude-fable-5-1": (10.0, 50.0),
                  # models the refusal fallback can route to
                  "claude-opus-5": (5.0, 25.0), "claude-opus-4-8": (5.0, 25.0), "claude-sonnet-5": (2.0, 10.0)}
+# Prompt caching, as multiples of the input price (platform.claude.com/docs pricing, 2026-11-28):
+# cache writes 1.25x (5-minute) / 2x (1-hour); cache reads 0.05x on the 5.5 models, 0.025x on
+# Fable 5.1, 0.1x otherwise.
+CLAUDE_CACHE_WRITE = {"5m": 1.25, "1h": 2.0}
+CLAUDE_CACHE_READ = {"claude-opus-5-5": 0.05, "claude-sonnet-5-5": 0.05, "claude-fable-5-1": 0.025}
 
 
 @dataclass
@@ -75,6 +80,8 @@ class Completion:
     refused: bool = False
     cost_usd: Optional[float] = None
     served_by: Optional[str] = None  # set when a fallback model answered
+    cache_write_tokens: int = 0      # prompt-cache writes (Claude), not in input_tokens
+    cache_read_tokens: int = 0       # prompt-cache reads (Claude), not in input_tokens
 
 
 class Provider(Protocol):
@@ -92,9 +99,16 @@ class ClaudeProvider:
         self.client = client or anthropic.Anthropic()
         self.name = f"claude:{model}"
 
-    def complete(self, system: str, user: str, schema: Dict) -> Completion:
+    def complete(self, system: str, user: str, schema: Dict, cache_prefix: Optional[str] = None,
+                 cache_ttl: str = "1h") -> Completion:
+        """``cache_prefix``: a long text (a whole document) sent before ``user`` and marked for
+        prompt caching, so repeated questions over one document pay the cache-read price."""
+        content = user
+        if cache_prefix:
+            content = [{"type": "text", "text": cache_prefix, "cache_control": {"type": "ephemeral", "ttl": cache_ttl}},
+                       {"type": "text", "text": user}]
         kwargs = dict(model=self.model, max_tokens=self.max_tokens, system=system,
-                      messages=[{"role": "user", "content": user}],
+                      messages=[{"role": "user", "content": content}],
                       output_config={"effort": self.effort,
                                      "format": {"type": "json_schema", "schema": schema}})
         if self.fallback:
@@ -104,13 +118,30 @@ class ClaudeProvider:
             response = self.client.messages.create(**kwargs)
         usage = response.usage
         served = response.model if response.model and response.model != self.model else None
-        price = CLAUDE_PRICES.get(served or self.model)
-        cost = (usage.input_tokens * price[0] + usage.output_tokens * price[1]) / 1e6 if price else None
+        billed = served or self.model
+        price = CLAUDE_PRICES.get(billed)
+        wrote = getattr(usage, "cache_creation_input_tokens", 0) or 0
+        read = getattr(usage, "cache_read_input_tokens", 0) or 0
+        cost = None
+        if price:
+            cost = (usage.input_tokens * price[0] + usage.output_tokens * price[1]
+                    + wrote * price[0] * CLAUDE_CACHE_WRITE.get(cache_ttl, 2.0)
+                    + read * price[0] * CLAUDE_CACHE_READ.get(billed, 0.1)) / 1e6
         if response.stop_reason == "refusal":
-            return Completion("", self.model, usage.input_tokens, usage.output_tokens, "refusal", True, cost, served)
+            return Completion("", self.model, usage.input_tokens, usage.output_tokens, "refusal", True, cost, served,
+                              wrote, read)
         text = next((b.text for b in response.content if b.type == "text"), "")
         return Completion(text, self.model, usage.input_tokens, usage.output_tokens, response.stop_reason,
-                          False, cost, served)
+                          False, cost, served, wrote, read)
+
+
+def complete_with_prefix(provider, system: str, prefix: str, user: str, schema: Dict) -> Completion:
+    """Send a long shared ``prefix`` (a whole document) before ``user``. Claude caches it
+    explicitly; other providers get prefix + user in one message, which keeps the prefix
+    identical across questions so their automatic prefix caching can apply."""
+    if isinstance(provider, ClaudeProvider):
+        return provider.complete(system, user, schema, cache_prefix=prefix)
+    return provider.complete(system, prefix + user, schema)
 
 
 class OpenAIProvider:
@@ -171,15 +202,25 @@ class GeminiProvider(OpenAIProvider):
     """
 
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    # Paid-tier USD per 1M tokens (input, output), aistudio.google.com/docs/pricing, 2026-11-28.
+    # Used when GEMINI_PAID=1 is set; the free tier is reported as 0.
+    PAID_PRICES = {"gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.1-flash-lite": (0.25, 1.50),
+                   "gemini-3.1-pro-preview": (2.00, 12.00)}
 
     # Gemini 3.x counts its reasoning tokens against the output cap: leave room for both.
     def __init__(self, model: str, max_tokens: int = 16000, min_interval: float = 6.5, retries: int = 6,
                  client=None):
         import os
 
-        super().__init__(model, max_tokens, prices=(0.0, 0.0), client=client, base_url=self.BASE_URL,
+        paid = os.environ.get("GEMINI_PAID") == "1"
+        if paid and model not in self.PAID_PRICES:
+            raise ValueError(f"GEMINI_PAID=1 but no paid price is recorded for {model}: add it to PAID_PRICES")
+        prices = self.PAID_PRICES[model] if paid else (0.0, 0.0)
+        super().__init__(model, max_tokens, prices=prices, client=client, base_url=self.BASE_URL,
                          api_key=None if client else os.environ["GEMINI_API_KEY"])
         self.name = f"gemini:{model}"
+        if paid:            # the paid tier allows far more requests per minute than the free tier
+            min_interval = min(min_interval, 0.5)
         self.min_interval, self.retries, self._last = min_interval, retries, 0.0
         import threading
 

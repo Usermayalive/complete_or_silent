@@ -217,3 +217,32 @@ def test_gemini_daily_quota_stops_instead_of_retrying(pack, monkeypatch):
     with pytest.raises(QuotaExhausted):
         answer_question(pack, GeminiProvider("gemini-test", client=client))
     assert len(calls) == 1  # no pointless retries
+
+
+
+def test_claude_caches_a_document_prefix_and_prices_cache_tokens():
+    from gnn_pruner.answer import complete_with_prefix
+    client = FakeAnthropic(reply(), model="claude-sonnet-5-5")
+    client_usage = SimpleNamespace(input_tokens=20, output_tokens=50, cache_creation_input_tokens=0,
+                                   cache_read_input_tokens=800_000)
+    provider = ClaudeProvider(model="claude-sonnet-5-5", client=client, fallback=False)
+    import types
+    orig = client.messages.create
+    def create(**kw):
+        r = orig(**kw); r.usage = client_usage; return r
+    client.messages = types.SimpleNamespace(create=create)
+    c = complete_with_prefix(provider, "sys", "<document>BIG</document>", "Question: q", {})
+    block = client.calls[0]["messages"][0]["content"]
+    assert block[0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"} and block[1]["text"] == "Question: q"
+    # 800K cache-read tokens at $2 x 0.05 + 20 input at $2 + 50 output at $10
+    assert abs(c.cost_usd - (800_000 * 0.10 + 20 * 2 + 50 * 10) / 1e6) < 1e-9 and c.cache_read_tokens == 800_000
+
+
+
+def test_gemini_paid_tier_reports_cost(monkeypatch):
+    from gnn_pruner.answer import GeminiProvider
+    monkeypatch.setenv("GEMINI_PAID", "1")
+    g = GeminiProvider("gemini-3.5-flash-lite", client=object())
+    assert g.prices == (0.30, 2.50) and g.min_interval <= 0.5
+    monkeypatch.setenv("GEMINI_PAID", "0")
+    assert GeminiProvider("gemini-3.5-flash-lite", client=object()).prices == (0.0, 0.0)

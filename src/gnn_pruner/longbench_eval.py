@@ -353,15 +353,20 @@ def _spread(cases, limit: int):
 
 
 def _full_answer(provider, full_text: str, case) -> Dict:
-    user = f"Question: {case.question}\n\n<document>\n{full_text}\n</document>"
+    """The whole document first (cached across questions where the provider allows), then
+    the question: the same prefix for every question of a room."""
+    from .answer import complete_with_prefix
+
+    prefix = f"<document>\n{full_text}\n</document>\n\n"
     t0 = time.perf_counter()
-    c = provider.complete(FULL_SYSTEM, user, FULL_SCHEMA)
+    c = complete_with_prefix(provider, FULL_SYSTEM, prefix, f"Question: {case.question}", FULL_SCHEMA)
     try:
         data = json.loads(c.text)
     except json.JSONDecodeError:
         data = {"answer": c.text, "insufficient": False}
     return {"answer": data.get("answer", ""), "abstained": bool(data.get("insufficient")),
             "input_tokens": c.input_tokens, "output_tokens": c.output_tokens, "cost_usd": c.cost_usd,
+            "cache_write_tokens": c.cache_write_tokens, "cache_read_tokens": c.cache_read_tokens,
             "llm_ms": round((time.perf_counter() - t0) * 1000)}
 
 
@@ -567,7 +572,8 @@ def rescore(family: str, tier: str, system: str, llm: str, judge_spec: Optional[
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--family", required=True, choices=["contracts", "books", "traps", "traps2"])
-    parser.add_argument("--tier", required=True, choices=["S", "M", "L"])
+    parser.add_argument("--tier", required=True, choices=["S", "M", "L", "S2", "S3", "S4", "S5", "S6"],
+                        help="S2-S6: the extra 100-page trap rooms (family traps2)")
     parser.add_argument("--system", choices=["rule", "v3", "rag", "rag1", "full", "workers", "workers_nogate",
                                              "workers_certify", "coa", "rerank"])
     parser.add_argument("--llm")
