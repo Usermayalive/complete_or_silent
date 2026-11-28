@@ -1,0 +1,4 @@
+alpha tok_fact ch_fact n_fact tok_clause ch_clause n_clause tok_existence ch_existence n_existence tok_list ch_list n_list tok_all ch_all n_all
+0.9000 0.2000 1.6667 9 0.1766 1.4688 32 0.0299 1.0000 1 nan nan 0 0.1781 1.5000 42
+0.9500 0.2000 1.6667 9 0.1766 1.4688 32 0.0299 1.0000 1 nan nan 0 0.1781 1.5000 42
+0.9800 0.2000 1.6667 9 0.1766 1.4688 32 0.0299 1.0000 1 nan nan 0 0.1781 1.5000 42

@@ -69,7 +69,11 @@ def closure_certificate(tree, closure: Closure, ordering: Ordering, opened: List
                         missing_from_pack: int = 0, require_verification: bool = True) -> Certificate:
     reasons = []
     if abstained:
-        reasons.append("the answer step abstained" + (f" ({', '.join(abstain_flags)})" if abstain_flags else ""))
+        # passages were found but judged not to answer: absence is not certified, because the
+        # canary calibration bounds missed reading, not evidence the answer step rejected
+        reasons.append("the answer step abstained: the passages found do not answer the question, and "
+                       "rejected evidence is not covered by the 'not found' guarantee"
+                       + (f" ({', '.join(abstain_flags)})" if abstain_flags else ""))
     elif verification is None:
         if require_verification:
             reasons.append("the answer was not verified")

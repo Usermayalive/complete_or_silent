@@ -198,7 +198,10 @@ class GeminiProvider(OpenAIProvider):
                 status = getattr(exc, "status_code", None)
                 if status == 429 and _daily_quota(exc):
                     raise QuotaExhausted(f"{self.name}: free-tier daily quota used up") from exc
-                if status not in (429, 500, 502, 503, 504) or attempt == self.retries:
+                # a dropped connection or timeout is transient too (no status code)
+                transient = status in (429, 500, 502, 503, 504) or type(exc).__name__ in (
+                    "APIConnectionError", "APITimeoutError")
+                if not transient or attempt == self.retries:
                     raise
                 time.sleep(min(60.0, 5.0 * 2 ** attempt))
         raise RuntimeError("unreachable")

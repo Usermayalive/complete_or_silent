@@ -77,7 +77,7 @@ the NLLP workshop.
 | U4.3 | Gate rank of each canary's chapter recorded | ✅ room rank and within-unit rank |
 | U4.4 | Split-conformal reading budget k(α, class) for α = 90 / 95 / 98% | ✅ room and unit tables; too few canaries → open everything |
 | U4.5 | Score threshold for "any X in the room?" questions | ✅ built + tested; on traps2 M the lexical threshold is 0 (opens the whole room) — needs a semantic screen (READINGS) |
-| U4.6 | Measured miss rate with Clopper–Pearson upper bound, stored with the tree | 🟡 computed and saved as JSON; not yet cached next to the tree by `upload` |
+| U4.6 | Measured miss rate with Clopper–Pearson upper bound, stored with the tree | ✅ 2026-11-28: cached at `data/trees/<name>-<hash>.calibration.v2.json` under the tree's key (`upload.save_calibration` / `load_calibration`); dropped when the tree is rebuilt; old `data/sessions` copy read as fallback; stale or damaged files ignored; tested. Stores k, miss_at_k and miss_upper per class and α. Open: a cache made without CUAD is not recalibrated automatically when CUAD appears (delete it by hand) |
 | U4.7 | Calibration uses no model calls and runs at 10,000 pages within 8 GB | ✅ 8,619 pages: 18–19 min, ≤ 804 MB |
 
 ### 4.2 Per question
@@ -96,7 +96,7 @@ the NLLP workshop.
 | Q6.2 | Absence certificate: chapters read, canaries, miss rate and bound, certified level | ✅ tested |
 | Q6.3 | Uncertified outcome with a reason | ✅ budget / unverified sweep / conflict / too few chapters / no calibration |
 | Q6.4 | Certificates as readable text and JSON | ✅ `text()` and `to_dict()` |
-| Q7.1 | Answer order: main clause → qualifications → overrides, all cited | 🟡 the answer prompt receives the roles note; order not yet checked on real answers |
+| Q7.1 | Answer order: main clause → qualifications → overrides, all cited | ✅ measured on saved answers (`scripts/check_answer_order.py`, no model): traps2 S, gemini-3.5-flash-lite, 22 checkable certified trap answers: in order 21/22, all cited 21/22, both 20/22 (READINGS). Still open: traps S rows have no stored pack_text (re-run needs model calls); the gemini-3.1 run is unfinished |
 | Q7.2 | Independent verifier checks every answer sentence against its quotes | ✅ `certify/verify.py`; an unsupported sentence makes the certificate uncertified; tested |
 
 ### 4.3 Trap benchmark
@@ -110,7 +110,7 @@ the NLLP workshop.
 | T5 | Existence yes / no, in one contract and room-wide | ✅ traps2: per contract + room-wide (escrow; few per room, see data card) |
 | T6 | Built by mutating real CUAD clauses; different seeds and texts from the calibration canaries | ✅ traps2: real CUAD clauses rewritten by a model into validated templates (10–24 per role), sources outside the S/M rooms |
 | T7 | Gold per question: answer, required qualifiers, correct certificate | ✅ |
-| T8 | ≥ 300 questions per size tier (S, M; L where the budget allows) | 🟡 traps2: S 62, M 361, L 661 (8,782 pp). S capped by realistic density (≤ 12 traps / contract); 300 at S needs several 100-page rooms |
+| T8 | ≥ 300 questions per size tier (S, M; L where the budget allows) | ✅ traps2: M 361, L 661 (8,782 pp); at 100 pages six rooms (S + new S2–S6, 34 disjoint contracts, 114–158 pp each) give 420 questions (408 trap + 12 room-wide); validator 0 problems; S and M rebuild byte-identically (READINGS T8). Open: `longbench_eval.py --tier` must accept S2–S6 before model runs; S2–S6 contracts also occur in traps2 M; question files not yet committed |
 | T9 | Data card and licences (CUAD CC BY 4.0, NarrativeQA Apache 2.0, Gutenberg public domain) | ✅ `docs/TRAPS_DATA_CARD.md` |
 
 ## 5. Metrics
@@ -177,8 +177,8 @@ false-certificate rate, qualifier recall, override correctness, cost of certaint
 | RQ1 | Do canaries predict the real miss rate on this document? | calibrate on canaries; measure on real CUAD clauses and planted facts at 100 / 1,000 / 10,000 pages | 🟡 with type canaries stated ≈ measured at 130 / 977 / 8,619 pages (gate level, no model); L has a library leak to fix with a held-out set; worker-level check still to do |
 | RQ2 | Does closure find what others miss? | trap benchmark: ours vs the baselines (§7) | 🟡 first reading, traps S, n = 30: plain workers 11/30 → certified 30/30, certificates 30/30 right (READINGS) |
 | RQ3 | Are certificates honest? | false-certificate rate vs α, with CIs | 🟡 `certify/report.py` computes it; traps v1: 0/30 false certificates (≤ 10%); traps2 runs in progress |
-| RQ4 | What does certainty cost? | cost curves at α = 90 / 95 / 98% | ⬜ |
-| RQ5 | Which parts matter? | ablations (§8) | 🟡 structural ablations done (READINGS); model-judged ablations and A7 to do |
+| RQ4 | What does certainty cost? | cost curves at α = 90 / 95 / 98% | 🟡 offline part done 2026-11-28 (`scripts/cost_curves.py`, `paper_cs/data/cost_*.dat`): calibrated k per class, chapters and token share per real question (traps2 M: 3.9 → 4.6 chapters, 2.3% of tokens, α 0.90 → 0.98), calls and tokens per question from saved runs (traps2 S: certify 2.1x calls of plain workers). Open: model-call cost on traps2 S and M with both models once those runs finish |
+| RQ5 | Which parts matter? | ablations (§8) | 🟡 structural ablations (A1–A3, A6) and gate-level ablations (A4, A5) done, no model (READINGS); model-judged ablations and A7 to do |
 | H1 | Do humans agree? | 2 annotators, κ, judge agreement | 🟡 pilot sheet ready, not rated |
 
 **Decision after RQ1 / RQ3 (P3):** pass → full paper, ACL main · closure only → closure as
@@ -190,11 +190,12 @@ or workshop).
 | ID | System | Status |
 |---|---|---|
 | B1 | Frontier long-context model with the whole document (S and M; L does not fit) | ⬜ needs budget |
-| B2 | Strong RAG: BM25 + dense + reranker | 🟡 dense top-k exists; reranker ⬜ |
+| B2 | Strong RAG: BM25 + dense + reranker | 🟡 built and measured retrieval-only 2026-11-28 (`baselines/rerank.py`, `--system rerank`, `scripts/baseline_rerank.py`): BM25 + MiniLM, RRF, ms-marco cross-encoder, 400-token budget; contracts M hit 0.75; traps2 M precedence override in pack 0.01 (READINGS). Open: end-to-end answer run with a model (`--system rerank`) |
 | B3 | Chain-of-Agents-style: sequential chunk workers + manager (re-implemented) | 🟡 `baselines/chain_of_agents.py` + `--system coa`, tested; not yet run (reads every chunk: ~12 calls / question at 130 pages) |
 | B4 | Ours without closure / certificates (current workers) | ✅ |
 | B5 | Ours, full | ✅ `--system workers_certify`; run on traps S (30 q) |
 | B6 | A second answer model (closed or open) | ⬜ |
+| B7 | Certify-style sufficiency baseline (stop when the evidence covers the question's requirements) | 🟡 simplified re-implementation measured with an oracle judge, no model (`baselines/sufficiency.py`, `scripts/baseline_sufficiency.py`): false certificates on traps2 M 288/288 (seeded), 207/288 (retrieval order), 160/288 (judge that rejects superseded clauses) vs CoS 8/288 (READINGS B7). Open: a model-judged run; existence and room-wide questions not covered |
 
 ## 8. Ablations
 
@@ -203,10 +204,10 @@ or workshop).
 | A1 | reverse index | ✅ structural (traps2 M): chains 70 → 0, far exceptions 72 → 44 |
 | A2 | whole-document sweep | ✅ structural: carve-outs 65 → 0, precedence 69 → 0 |
 | A3 | forward closure | ✅ structural: no effect on traps (serves definitions) |
-| A4 | canaries (fixed k instead) | ⬜ |
-| A5 | mutation canaries (template canaries instead) | ⬜ |
+| A4 | canaries (fixed k instead) | ✅ gate level, no model (`scripts/ablations_gate.py`): with no unit named, k = 3 misses 39% (contracts S) and 94% (contracts M, partly question ambiguity) of real questions; calibrated budgets stay honest. Deployed: named units ≤ 6 chapters are opened whole, so k matters only for larger units, where both reach all gold (0/84, traps2 M). Model-judged run not done |
+| A5 | mutation canaries (template canaries instead) | ✅ gate level, no model: template canaries promise 98% at 3–5 chapters and miss 39% / 89% / 10% of real questions (contracts S / contracts M / traps2 M); with the mutation query rule still 56% on contracts M; mutation + type canaries not optimistic at α 0.98 in any room. Model-judged run not done |
 | A6 | precedence step | ✅ structural: superseded marked 130 → 127 / 144 |
-| A7 | GNN gate (lexical gate instead) | ⬜ |
+| A7 | GNN gate (lexical gate instead) | ⬜ not measured: the trained CoarseGNN (`models/coarse_gnn_v2`) loads offline, but scoring a room needs sentence-transformers (MiniLM vectors), the old four-layer graph and a paragraph-to-chapter map; needs a separate run on S and M, alone |
 
 ## 9. Paper deliverables
 
@@ -214,14 +215,14 @@ or workshop).
 |---|---|---|
 | D1 | Idea, method and plan documented | ✅ |
 | D2 | ACL LaTeX template set up (from the GNN PRUNER paper) | ✅ |
-| D3 | Related-work table from a systematic search (P0) | 🟡 first pass done: `docs/RELATED_WORK.md` — GO with sharper claims (Certify, CONFLARE); second pass (ACL Anthology / Scholar) to do |
+| D3 | Related-work table from a systematic search (P0) | 🟡 second pass done 2026-11-28 (`docs/RELATED_WORK.md`, 27 bib entries added, 7 fixed): still GO, claims narrowed (LASER: defeasible certificate from a registry; TAR target method: known-positive recall certificates; CONFLARE allows model-written questions; COMPACT / NormBench: in-contract exceptions); paper related work updated. Open: Semantic Scholar, Google Scholar and DBLP could not be searched; **you:** read Certify, CONFLARE, LASER, COMPACT, CROWN, TRAQ, ViHERMES, CRAwLeR and the TAR target method in full |
 | D4 | Formal definitions of "complete" and "absent" | ✅ `paper_cs/main.tex` §3 |
-| D5 | Figures: system diagram, certificate examples, stated-vs-measured plot, cost curves, trap results table | ⬜ |
-| D6 | Full draft: intro (BETA example), related work, problem, method, benchmark, experiments, limitations, ethics | 🟡 first draft in `paper_cs/` with 8 PENDING marks |
+| D5 | Figures: system diagram, certificate examples, stated-vs-measured plot, cost curves, trap results table | 🟡 2026-11-28 in `paper_cs/main.tex` (pgfplots / TikZ): system diagram, stated-vs-measured plot (RQ1), cost curves (from `paper_cs/data`), sufficiency-vs-CoS trap table. Open: certificate examples; compile once (no TeX on this laptop) |
+| D6 | Full draft: intro (BETA example), related work, problem, method, benchmark, experiments, limitations, ethics | 🟡 draft in `paper_cs/`; 2026-11-28: related work rewritten after the second literature pass, sufficiency and reranker baselines, gate ablations, cost figure and AI statement added. 6 PENDING marks left, all needing model runs: abstract numbers, baselines B1 / B3 and model-judged B2 / B7, RQ1 at worker level, RQ2 and RQ3 on traps2 with two models, RQ4 model-call cost curves |
 | D7 | Limitations: exchangeability assumption, structure quality, cost of the long-context baseline | 🟡 drafted |
-| D8 | Ethics: legal-advice disclaimer, data licences, AI-assistance statement | 🟡 drafted; AI-assistance statement pending |
-| D9 | Code + benchmark + data card, anonymised for review | ⬜ |
-| D10 | ARR responsible-NLP checklist; submission; arXiv preprint when allowed | ⬜ |
+| D8 | Ethics: legal-advice disclaimer, data licences, AI-assistance statement | 🟡 AI-assistance statement written 2026-11-28; **you:** confirm its wording. Risks and data notes from `docs/ARR_CHECKLIST.md` still to add |
+| D9 | Code + benchmark + data card, anonymised for review | 🟡 `scripts/make_review_release.sh` + `docs/REVIEW_README.md`: 156 files, package renamed to cos_qa, 0 identifying strings left, 281 offline tests pass on the release copy (READINGS D9). Open: build from the final committed tree; commit traps2_S2–S6 question files; set the real student-id pattern; choose a licence; test the CUAD rebuild alone |
+| D10 | ARR responsible-NLP checklist; submission; arXiv preprint when allowed | 🟡 checklist drafted (`docs/ARR_CHECKLIST.md`, sections A–E, honest TODOs). Open: section D (annotators) all TODO, licence (B2), settings and data appendices, submission, preprint |
 
 ## 10. Timeline (from mid-November 2026)
 

@@ -17,12 +17,13 @@
 \usepackage{array}
 \usepackage{xcolor}
 \usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
 
-\newtheorem{definition}{Definition}
-\newtheorem{proposition}{Proposition}
-
-\newcommand{\system}{\textsc{CoS}}          % Complete or Silent
-\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}   % DRAFT ONLY: every \pending must be resolved before submission
+% Keep only data rows #1..#2 (0-based, inclusive) of a pgfplots table file.
+\pgfplotsset{rows/.style 2 args={x filter/.expression={(\coordindex<#1 || \coordindex>#2) ? nan : x}}}
 
 \title{Complete or Silent: Certified Question Answering over\\ Documents Beyond Any Context Window}
 
@@ -54,7 +55,7 @@ We argue that answers over documents beyond the context window should be \emph{c
 \begin{enumerate}
 \item \textbf{Two certificates} (\S\ref{sec:problem}): a \emph{closure} certificate for found answers and an \emph{absence} certificate for ``not found'', plus an honest third outcome, \emph{uncertified}, with reasons.
 \item \textbf{Closure as a fixpoint} (\S\ref{sec:closure}) over a structural qualifier graph and a reverse index, completed by a sweep for qualifiers that cite no section, judged by a model by sentence id.
-\item \textbf{Per-document calibration with canaries} (\S\ref{sec:absence}): split conformal reading budgets from planted canaries, measured on the very document asked about, without labelled data; and the finding that canaries must imitate the \emph{question}, not the answer (type canaries).
+\item \textbf{Per-document calibration with canaries} (\S\ref{sec:absence}): split conformal reading budgets from planted canaries, measured on the very document asked about, without labelled questions---canaries are planted, so their location is known by construction---extending the known-target recall certificates of technology-assisted review \citep{cormack2016engineering} to planted, per-document targets; and the finding that canaries must imitate the \emph{question}, not the answer (type canaries).
 \item \textbf{A trap benchmark} (\S\ref{sec:benchmark}) of far exceptions, amendment chains, unlinked carve-outs and precedence conflicts planted in real contract data rooms of 100 to 10,000 pages, with gold for the answer, the required provisions and the correct certificate.
 \end{enumerate}
 
@@ -62,15 +63,15 @@ We argue that answers over documents beyond the context window should be \emph{c
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Long inputs.} Long-context models degrade on information in the middle of their input \citep{liu2024lost}; their effective context is shorter than the advertised one \citep{hsieh2024ruler,kuratov2024babilong,kamradt2023needle}. Benchmarks such as SCROLLS and LongBench \citep{shaham2022scrolls,bai2024longbench} test documents that still fit a window; our rooms do not.
+\paragraph{Long inputs.} Long-context models degrade on information in the middle of their input \citep{liu2024lost}; their effective context is shorter than the advertised one \citep{hsieh2024ruler,kuratov2024babilong,kamradt2023needle}. Benchmarks such as SCROLLS and LongBench \citep{shaham2022scrolls,bai2024longbench} test documents that still fit a window; our rooms do not. AGORA \citep{guo2026agora} asks questions over archives far beyond any window, without qualifier traps or certificates, and similarity retrieval surfaces any relevant chunk far more reliably than all required ones \citep{banerjee2026bottleneck}; contradictory planted needles expose recency and repetition biases \citep{kurfali2025conflicting}.
 
-\paragraph{Retrieval and navigation.} Retrieval-augmented generation \citep{lewis2020rag,karpukhin2020dpr,khattab2020colbert}, summary trees \citep{sarthi2024raptor}, interactive navigation \citep{chen2023memwalker,lee2024readagent,pageindex2025}, graph-based retrieval \citep{edge2024graphrag,gutierrez2024hipporag} and agent chains \citep{zhang2024chainofagents} decide what to read. None returns a statement of what an answer depends on, and none attaches a measured risk to ``not found''.
+\paragraph{Retrieval and navigation.} Retrieval-augmented generation \citep{lewis2020rag,karpukhin2020dpr,khattab2020colbert}, summary trees \citep{sarthi2024raptor,jayraj2026tree}, interactive navigation \citep{chen2023memwalker,lee2024readagent,pageindex2025}, graph-based retrieval \citep{edge2024graphrag,gutierrez2024hipporag,li2024graphreader} and agent chains \citep{zhang2024chainofagents,zhao2024longagent} decide what to read. None returns a statement of what an answer depends on, and none attaches a measured risk to ``not found''.
 
-\paragraph{Certificates and sufficiency.} Closest to our closure certificate, Certify \citep{zhang2026certify} builds a requirement hypergraph per question and certifies, by Horn closure, the minimal \emph{sufficient} passages for web question answering, abstaining with the open requirements. Our closure is about \emph{defeasibility}: not whether enough has been read to derive the answer, but whether anything unread can change or overturn it---a contract clause is typically sufficient and overridden elsewhere. CROWN-QA \citep{min2026crown} shows that models cannot tell a justified negative answer from insufficient evidence, the failure our absence certificate addresses.
+\paragraph{Certificates and sufficiency.} Closest to our closure certificate, Certify \citep{zhang2026certify} builds a requirement hypergraph per question and certifies, by Horn closure, the minimal \emph{sufficient} passages for web question answering, abstaining with the open requirements; a rival value it reads blocks the answer. Sufficiency can also be judged directly \citep{joren2025sufficient,chen2026relevance}. Our closure is about \emph{defeasibility}: not whether enough has been read to derive the answer, but whether anything unread can change or overturn it---a contract clause is typically sufficient and overridden elsewhere (\S\ref{sec:rq2} measures this with a sufficiency baseline). LASER \citep{tang2026laser} certifies protocol behaviour against defeaters, but its defeaters (errata, later versions) come from a registry and its certificates span tens of thousands of tokens; ours must be discovered, including qualifiers that cite nothing, in collections beyond the context window. CROWN-QA \citep{min2026crown} shows that models cannot tell a justified negative answer from insufficient evidence, the failure our absence certificate addresses.
 
-\paragraph{Calibration and abstention.} Conformal prediction gives distribution-free coverage from exchangeable calibration data \citep{vovk2005algorithmic,papadopoulos2002inductive,lei2018distribution,angelopoulos2021gentle}; it has been applied to language model outputs \citep{quach2024conformal,mohri2024conformal} and to retrieval-augmented generation \citep{li2023traq,kang2024crag}. CONFLARE \citep{rouzrokh2024conflare} retrieves every chunk above a conformal similarity threshold so the answer is in context with probability $1-\alpha$. All of these calibrate on labelled questions from the target distribution. We calibrate \emph{without labelled questions}, on canaries planted in the very document asked about, and we show that the canaries must imitate the question for the guarantee to hold. Abstention by self-assessment \citep{kadavath2022know,asai2024selfrag} carries no guarantee.
+\paragraph{Calibration and abstention.} Conformal prediction gives distribution-free coverage from exchangeable calibration data \citep{vovk2005algorithmic,papadopoulos2002inductive,lei2018distribution,angelopoulos2021gentle}; it has been applied to language model outputs and abstention \citep{quach2024conformal,mohri2024conformal,yadkori2024conformal} and to retrieval-augmented generation \citep{li2023traq,kang2024crag,jia2026balancerag,jenkins2026evidencesets}. CONFLARE \citep{rouzrokh2024conflare} retrieves every chunk above a conformal similarity threshold so the answer is in context with probability $1-\alpha$, calibrated on answerable questions that may be written by a model from the corpus; the guarantee is over that question distribution, and the answer location is trusted from the question writer. Conformal sets can also be built from unlabelled calibration data by estimating labels \citep{flechsig2025conformal}. Closest in spirit to our absence certificate is the target method of technology-assisted review \citep{cormack2016engineering,lewis2021certifying}: a random sample of relevant documents, found and labelled by people, certifies the recall of a review. We instead \emph{plant} canaries in the very document asked about, so their location is known by construction and no labelling is needed, and we show that the canaries must imitate the question for the guarantee to hold, in line with the literal-overlap effect reported by NoLiMa \citep{modarressi2025nolima}. Abstention by self-assessment \citep{kadavath2022know,asai2024selfrag,buchmann2024attribute} carries no guarantee \citep{wen2025know}.
 
-\paragraph{Legal documents.} CUAD, ContractNLI and LegalBench \citep{hendrycks2021cuad,koreeda2021contractnli,guha2023legalbench} test clause finding and reasoning within one contract; legal hallucination is documented \citep{magesh2024hallucination}. Structure-aware legal retrieval resolves forward cross-references \citep{jalocha2026crawler,singh2026strucchunk}; contract graphs extract clause dependencies \citep{dechtiar2025graphgrpolex}; multi-agent systems answer questions over single long agreements \citep{raptopoulos2025pakton}; ViHERMES benchmarks amendment tracing in regulations \citep{nguyen2026vihermes}. None provides a reverse index of what qualifies a clause across a data room, and none certifies that an answer is complete or a clause absent. \pending{second literature pass on ACL Anthology / Google Scholar; confirm the claims of this paragraph.}
+\paragraph{Legal documents.} CUAD, ContractNLI, MAUD and LegalBench \citep{hendrycks2021cuad,koreeda2021contractnli,wang2023maud,guha2023legalbench} test clause finding and reasoning within one contract; legal hallucination is documented \citep{magesh2024hallucination}. Models applying a general rule silently drop its nested exceptions \citep{chen2026deontic,simpson2026confidently}, and COMPACT \citep{singh2026compact} builds clause graphs with exception hierarchies and definitional dependencies to benchmark multi-clause compliance within single contracts. Structure-aware legal retrieval resolves forward cross-references \citep{jalocha2026crawler,singh2026strucchunk} or walks citations to a closed evidence set \citep{ju2026citationclosure}; contract graphs extract clause dependencies \citep{dechtiar2025graphgrpolex}; amendment-aware ranking and metadata filters handle superseded text \citep{nam2026timelyrag,ge2026trustrag}; ViHERMES benchmarks amendment tracing in regulations \citep{nguyen2026vihermes}; multi-agent systems answer questions over single long agreements \citep{raptopoulos2025pakton}, and due-diligence pipelines extract findings from whole data rooms \citep{hubers2026dataroom}. These works follow references outward or take the qualifying relation as given metadata. None keeps a reverse index of what qualifies a clause across a data room, finds qualifiers that cite nothing, or certifies that an answer is complete or a clause absent.
 
 % ======================================================================
 \section{Problem: Complete or Silent}
@@ -96,7 +97,40 @@ A ``not found'' for $q$ is certified at level $\alpha$ if the reading procedure,
 \section{Method}
 \label{sec:method}
 
-\system{} builds on a document tree with sentence ids, a lexical relevance gate (each chapter's best BM25 sentence; \citealp{robertson2009bm25}), chapter workers that read and post sentence ids, and a central board that verifies and quotes ids exactly. On top of it:
+\system{} (Figure~\ref{fig:system}) builds on a document tree with sentence ids, a lexical relevance gate (each chapter's best BM25 sentence; \citealp{robertson2009bm25}), chapter workers that read and post sentence ids, and a central board that verifies and quotes ids exactly. On top of it:
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, text width=1.45cm, minimum height=0.85cm, inner sep=2pt},
+  aux/.style={box, dashed, fill=gray!10, text width=2.4cm},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  node distance=0.45cm and 0.32cm]
+\node[box] (tree) {Document tree\\(sentence ids)};
+\node[box, right=of tree] (gate) {Relevance gate\\(top $k(\alpha)$)};
+\node[box, right=of gate] (workers) {Chapter workers};
+\node[box, right=of workers] (board) {Board\\(verifies ids)};
+\node[aux, above=of gate] (cal) {Canary calibration\\(planted canaries, no model)};
+\node[box, below=0.6cm of board] (closure) {Closure:\\qualifier graph, reverse index, sweep};
+\node[box, left=of closure] (prec) {Precedence\\(marks superseded)};
+\node[box, left=of prec] (verify) {Verifier\\(each answer sentence)};
+\node[box, left=of verify] (cert) {Certificate:\\closure, absence or uncertified};
+\draw[arr] (tree) -- (gate);
+\draw[arr] (gate) -- (workers);
+\draw[arr] (workers) -- (board);
+\draw[arr] (cal) -- node[right] {$k(\alpha)$} (gate);
+\draw[arr] (tree.north) |- (cal.west);
+\draw[arr] (board) -- (closure);
+\draw[arr] (closure) -- (prec);
+\draw[arr] (prec) -- (verify);
+\draw[arr] (verify) -- (cert);
+\draw[arr] (closure.south east) .. controls +(0.5,-0.6) and +(-0.5,-0.6) .. node[below] {fixpoint} (closure.south west);
+\end{tikzpicture}}
+\caption{\system{} at a glance. Canary calibration (no model calls) sets the reading budget $k(\alpha)$ of the gate; chapter workers post sentence ids to the board; the closure adds every provision that qualifies, overrides or amends the found answer until a fixpoint; precedence marks superseded text; the verifier checks the answer against its quotes. A ``not found'' is certified by the calibrated budget, a found answer by the closure.}
+\label{fig:system}
+\end{figure}
 
 \subsection{Qualifier graph and reverse index}
 \label{sec:closure}
@@ -134,11 +168,12 @@ Room & Pages & Questions & Per kind \\
 \texttt{traps} S (v1) & 139 & 60 & 12 \\
 \texttt{traps} M (v1) & 1,034 & 360 & 72 \\
 \texttt{traps2} S & 144 & 62 & 12 \\
+\texttt{traps2} S2--S6 & 114--158 & 358 & 4--24 \\
 \texttt{traps2} M & 1,065 & 361 & 72 \\
 \texttt{traps2} L & 8,782 & 661 & 132 \\
 \bottomrule
 \end{tabular}
-\caption{Trap benchmark. \texttt{traps2} adds room-wide existence questions (1--2 per room).}
+\caption{Trap benchmark. \texttt{traps2} adds room-wide existence questions (1--2 per room). S2--S6 are five further 100-page rooms (98, 50, 26, 122 and 62 questions); with S they hold 408 trap questions over 34 contracts that no two of them share. Their contracts also occur in \texttt{traps2} M, with different traps.}
 \label{tab:bench}
 \end{table}
 
@@ -146,7 +181,7 @@ Room & Pages & Questions & Per kind \\
 \section{Experiments}
 \label{sec:experiments}
 
-All runs use free hosted models (gemini-3.5-flash-lite and gemini-3.1-flash-lite) and one CPU laptop with 8\,GB of memory. \pending{a frontier long-context model with the whole document (S, M), a Chain-of-Agents re-implementation, and strong retrieval with a reranker as baselines.}
+All runs use free hosted models (gemini-3.5-flash-lite and gemini-3.1-flash-lite) and one CPU laptop with 8\,GB of memory. Two baselines are measured without an answer model: strong retrieval with a reranker (B2: BM25 and MiniLM candidates \citep{reimers2019sbert,wang2020minilm} fused by reciprocal rank \citep{cormack2009rrf} and reranked by an MS~MARCO cross-encoder, at the mean \system{} pack size of 400 tokens), and a sufficiency stopping rule in the style of Certify (\S\ref{sec:rq2}). \pending{a frontier long-context model with the whole document (S, M), a Chain-of-Agents re-implementation, and model-judged runs of the reranker and sufficiency baselines.}
 
 \subsection{RQ1: do canaries predict the real miss rate?}
 \label{sec:rq1}
@@ -172,9 +207,41 @@ Room (chapters) & Canaries & $\alpha{=}.90$ & $.95$ & $.98$ \\
 \label{tab:rq1}
 \end{table}
 
-Canaries made from the document's own sentences are found too easily: a question about a clause \emph{type} shares few words with the clause, and the measured miss rate is two to four times the stated one. Type canaries, searched with the words a question uses, bring the two into agreement within the confidence intervals at every size. Naively queried canaries (half their own words) are worse still: they promised a 2\% miss rate on the 130-page room where 61\% was measured. \pending{the same check at worker level (with model calls) and on \texttt{traps2}.}
+Canaries made from the document's own sentences are found too easily: a question about a clause \emph{type} shares few words with the clause, and the measured miss rate is two to four times the stated one. Type canaries, searched with the words a question uses, bring the two into agreement within the confidence intervals at every size. Naively queried canaries (half their own words) are worse still: they promised a 2\% miss rate on the 130-page room where 61\% was measured. Figure~\ref{fig:rq1} plots the same numbers against the diagonal. Canaries that state an invented fact, as in needle tests, fail the same way: they rank first almost always and promise 98\% at 3--5 chapters, while 89\% of real questions on the 977-page room fall outside that budget (\S\ref{sec:rq5}). On \texttt{traps2} M (311 chapters), whose trap questions name a party, the gate-level check finds no question whose main clause lies outside the calibrated budget (0 of 324, upper bound 0.9\%). \pending{the same check at worker level (with model calls).}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\columnwidth, height=5.4cm,
+  xmin=0, xmax=11, ymin=0, ymax=27,
+  xtick={2,5,10}, ytick={0,5,10,15,20,25},
+  xlabel={stated miss rate $1-\alpha$ (\%)},
+  ylabel={measured miss rate (\%)},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  legend columns=2,
+  legend style={font=\scriptsize, at={(0.5,-0.3)}, anchor=north, draw=none},
+]
+\addplot[dashed, gray, domain=0:11, samples=2] {x};
+\addlegendentry{measured $=$ stated}
+\addplot[red, mark=o, thick] coordinates {(10,25.4) (5,16.9) (2,4.2)};
+\addlegendentry{fact canaries, 977 pp}
+\addplot[red!50!black, mark=square, thick] coordinates {(10,23.5) (5,17.6) (2,7.6)};
+\addlegendentry{fact canaries, 8,619 pp}
+\addplot[blue, mark=*, thick] coordinates {(10,10.9) (5,1.8) (2,1.8)};
+\addlegendentry{type canaries, 977 pp}
+\addplot[blue!50!black, mark=square*, thick] coordinates {(10,5.6) (5,3.4) (2,3.4)};
+\addlegendentry{type canaries, 8,619 pp}
+\addplot[teal, mark=triangle*, thick] coordinates {(10,6.7) (5,0) (2,0)};
+\addlegendentry{type canaries, 130 pp}
+\end{axis}
+\end{tikzpicture}
+\caption{Stated against measured miss rate of real questions at the calibrated budget (the numbers of Table~\ref{tab:rq1}; lexical gate, whole room, no routing). Points above the diagonal are optimistic certificates. Not shown: naively queried canaries on the 130-page room (stated 2\%, measured 61\%).}
+\label{fig:rq1}
+\end{figure}
 
 \subsection{RQ2: does closure find what others miss?}
+\label{sec:rq2}
 Table~\ref{tab:rq2} compares the full system with the same workers without closure and certificates, same model, on 30 trap questions (6 per kind).
 
 \begin{table}[t]
@@ -199,13 +266,91 @@ model calls / question & 5.4 & 7.8 \\
 
 \noindent Without closure the workers find the base clause and stop. \pending{\texttt{traps2} S and M with two answer models; external baselines.}
 
+\paragraph{Sufficiency is not completeness.} Would a stopping rule that waits until the evidence covers the question suffice? We re-implemented a simplified sufficiency reader after Certify \citep{zhang2026certify}: requirements for scope (the named contract), entity and a stated value, one Horn rule, and a ``sufficient'' certificate once the rule fires. It has no reverse index, sweep or precedence step. It is not the authors' code: it uses one flat rule instead of a requirement hypergraph, and BM25 on the whole question instead of requirement-directed search. To isolate the stopping rule, every system gets an oracle judge that knows the gold, and no model is called (Table~\ref{tab:sufficiency}). Started from the same base clause as \system{}, the sufficiency reader stops at once: the base clause names the company, the contract and an amount, so it is sufficient, and every one of the 288 certificates in each M room is false. In its own BM25 reading order, with a judge that accepts every relevant sentence, it issues 253 and 207 false certificates; even a judge that rejects superseded clauses, knowledge only a defeasibility reader has, leaves 181 and 160. Precedence traps are never answered correctly under sufficiency (0 of 72 in both rooms): the reader stops on a cap without the clause that says which cap prevails. \system{}'s closure issues 1 and 8 false certificates; on \texttt{traps2} M these are six unlinked carve-outs the sweep did not reach and two override chains.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{\texttt{traps} M} & \multicolumn{2}{c}{\texttt{traps2} M} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Stopping rule & right & false cert. & right & false cert. \\
+\midrule
+plain workers (no certificate) & 0 & -- & 0 & -- \\
+sufficiency, from the base clause & 0 & 288 & 0 & 288 \\
+sufficiency, BM25 order & 11 & 253 & 42 & 207 \\
+\quad judge rejects superseded & 83 & 181 & 89 & 160 \\
+\system{} closure & \textbf{282} & \textbf{1} & \textbf{270} & \textbf{8} \\
+\bottomrule
+\end{tabular}
+\caption{Closure traps (far exception, override chain, unlinked carve-out, precedence; 288 per room), oracle judge, no model. \emph{Right}: every provision that is not superseded is in the evidence and every superseded one is marked. \emph{False cert.}: certified while a required provision is missing. Sufficiency certifies all 288; \system{} certifies 282 in each room. The \system{} figures cover the closure only; answer verification needs a model.}
+\label{tab:sufficiency}
+\end{table}
+
+\paragraph{Strong retrieval.} The reranker baseline B2 is strong on plain questions: at 400 tokens it raises contract evidence hit on the 977-page room from 0.59 (fusion alone) to 0.75. On \texttt{traps2} M it holds both the base clause and the overriding provision for 0.99 of override chains and 0.82 of far exceptions, but for 0.01 of precedence traps: the clause that decides between conflicting caps shares no words with the question, and for 38 of 72 questions it is not among the 50 reranked chunks at all. Reranking also hurts unlinked carve-outs (0.75 against 0.97 with BM25 alone), which name neither the party nor an amount. On 26 \texttt{traps2} S questions, each given exactly the tokens its \system{} pack used, B2 holds both precedence provisions for 0 of 5 questions and \system{} for 4 of 5.
+
 \subsection{RQ3: are certificates honest?}
 On the 30 questions above, 30 certificates were issued (27 closure, 3 absence) and none was false (95\% upper bound 10\%). These certificates came from a version of the system before a correctness review fixed 29 defects, several of which could make a certificate overclaim (e.g.\ counting chapters whose worker ran out of budget as read); the figure is reported for completeness and is superseded by the runs below. \pending{false-certificate rate on \texttt{traps2} with confidence intervals; certification rate; accuracy of certified vs uncertified answers.}
 
 \subsection{RQ4: what does certainty cost?}
-Closure costs 2.4 additional model calls per question (+44\%). An absence certificate for a question that names its contract opens that contract whole; for an unnamed clause-type question the budget is large (at 98\%: 51 of 55 chapters at 977 pages, 479 of 554 at 8,619 pages), because lexical ranking cannot single out a contract by clause type. \pending{cost curves over $\alpha$ with model calls and tokens.}
+Closure costs 2.4 additional model calls per question (+44\%). An absence certificate for a question that names its contract opens that contract whole; for an unnamed clause-type question the budget is large (at 98\%: 51 of 55 chapters at 977 pages, 479 of 554 at 8,619 pages), because lexical ranking cannot single out a contract by clause type. Figure~\ref{fig:cost} replays every real benchmark question through routing, the reading plan and the gate, with no model. For questions that name their contract or unit, raising the level from 90\% to 98\% is nearly free: on the 311-chapter \texttt{traps2} M room a clause question reads 3.0 chapters at 90\% and 3.9 at 98\%, 2.2\% of the room's tokens either way; contract questions read their contract whole at every level. Questions over the whole room are the expensive case: a ``which contracts contain X'' question reads 98--100\% of the room at every $\alpha$. On saved runs of \texttt{traps2} S, certified answering costs 2.1 times the model calls and 1.8 times the input tokens of plain workers on the same 20 questions; uncertified and absence outcomes cost most (about 14--15 calls per question). \pending{model-call and token cost curves on \texttt{traps2} S and M with both answer models, once those runs finish.}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=named, width=0.45\textwidth, height=5cm,
+  xmin=0.895, xmax=0.985, xtick={0.90,0.95,0.98},
+  xticklabels={90,95,98},
+  ymin=0, ymax=8,
+  xlabel={$\alpha$ (\%)}, ylabel={chapters read per question},
+  title={\small named contract or unit},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  legend columns=2,
+  legend style={font=\scriptsize, at={(0.5,-0.32)}, anchor=north, draw=none},
+]
+\addplot[blue, mark=*, thick] table[x=alpha, y=ch_clause] {data/cost_curve_traps2_M.dat};
+\addlegendentry{\texttt{traps2} M, clause}
+\addplot[blue!50!black, mark=square*, thick] table[x=alpha, y=ch_existence] {data/cost_curve_traps2_M.dat};
+\addlegendentry{\texttt{traps2} M, existence}
+\addplot[teal, mark=triangle*, thick] table[x=alpha, y=ch_clause] {data/cost_curve_traps2_S.dat};
+\addlegendentry{\texttt{traps2} S, clause}
+\addplot[red, mark=o, thick] table[x=alpha, y=ch_all] {data/cost_curve_contracts_M.dat};
+\addlegendentry{contracts M, all}
+\addplot[red!50!black, mark=square, thick] table[x=alpha, y=ch_all] {data/cost_curve_contracts_S.dat};
+\addlegendentry{contracts S, all}
+\end{axis}
+\begin{axis}[
+  at={(named.east)}, anchor=west, xshift=1.6cm,
+  width=0.45\textwidth, height=5cm,
+  xmin=0.895, xmax=0.985, xtick={0.90,0.95,0.98},
+  xticklabels={90,95,98},
+  ymin=0, ymax=105,
+  xlabel={$\alpha$ (\%)}, ylabel={chapters opened (\% of room)},
+  title={\small no unit named (room table)},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  legend columns=2,
+  legend style={font=\scriptsize, at={(0.5,-0.32)}, anchor=north, draw=none},
+]
+% rows of data/cost_budget.dat (0-based): contracts_M room/type 42-44, room/fact 33-35;
+% traps2_M room/type 102-104, room/fact 93-95.
+\addplot[red, mark=o, thick, rows={42}{44}] table[x=alpha, y expr=100*\thisrow{chapter_share}] {data/cost_budget.dat};
+\addlegendentry{contracts M, type canaries}
+\addplot[red, mark=o, dashed, thick, rows={33}{35}] table[x=alpha, y expr=100*\thisrow{chapter_share}] {data/cost_budget.dat};
+\addlegendentry{contracts M, fact canaries}
+\addplot[blue, mark=*, thick, rows={102}{104}] table[x=alpha, y expr=100*\thisrow{chapter_share}] {data/cost_budget.dat};
+\addlegendentry{\texttt{traps2} M, type canaries}
+\addplot[blue, mark=*, dashed, thick, rows={93}{95}] table[x=alpha, y expr=100*\thisrow{chapter_share}] {data/cost_budget.dat};
+\addlegendentry{\texttt{traps2} M, fact canaries}
+\end{axis}
+\end{tikzpicture}
+\caption{Cost of certainty, no model. Left: mean chapters a certificate requires opened for the benchmark's real questions, which name their contract (opened whole) or a larger unit (ranked within it); room-wide list questions are left out. Right: the calibrated budget for a question that names no unit, as a share of the room's chapters (55 for contracts M, 311 for \texttt{traps2} M). Type canaries are the ones clause-type questions use.}
+\label{fig:cost}
+\end{figure*}
 
 \subsection{RQ5: which parts matter?}
+\label{sec:rq5}
 Table~\ref{tab:ablation} switches parts off on \texttt{traps2} M with an oracle qualifier worker, measuring what each part can reach.
 
 \begin{table}[t]
@@ -228,12 +373,14 @@ no precedence step & 72 & 70 & 65 & 62 & 127 \\
 
 \noindent The reverse index carries far exceptions and amendment chains; the sweep carries everything without a section number. Remaining misses: carve-outs worded in ways no cue covers (5 of 72; we did not add those phrasings to avoid tuning the system to its own benchmark), sweep budget exhaustion (reported as \emph{uncertified}), and two unlinked amendment chains.
 
+\paragraph{Gate ablations.} Two further ablations act on the gate and need no model. \emph{Fixed $k$ instead of canaries:} with the budget used before calibration (3 chapters, 6 with widening), a question that names no contract misses its answer chapter 39\% of the time on the 130-page room and 94\% on the 977-page room; part of the latter is ambiguity, since a clause question stripped of its contract name matches the same clause type in several contracts. Calibrated budgets keep the measured miss rate at or below the stated one, at the price of opening most of the room (45--53 of 55 chapters). When the question names its unit, as every benchmark question does, the budget matters only for units larger than six chapters; there fixed and calibrated budgets both reached every main clause (0 of 84 missed, \texttt{traps2} M). \emph{Template instead of mutation canaries:} fixed sentences that state an invented fact, looked up with their own question as in needle tests, promise 98\% at 3--5 chapters and miss 39\%, 89\% and 10\% of real questions (contracts S, contracts M, \texttt{traps2} M), above the stated 2\% with 95\% confidence on three of four rooms. Looking them up with the mutation canaries' common-word query does not help (56\% missed on contracts M): their few fixed wordings rank in a narrow band, unlike real text. Mutation and type canaries, drawn from real text, were not optimistic at $\alpha = 0.98$ in any room. A learned gate in place of the lexical one (A7) is not yet measured.
+
 % ======================================================================
 \section*{Limitations}
 \textbf{Exchangeability.} Absence certificates hold only to the extent that canaries rank like real answers; Table~\ref{tab:rq1} shows this fails for naive canaries and must be checked per question class. \textbf{Lexical gate.} Room-wide certificates for clause-type questions need most of the room. \textbf{Cue coverage.} The qualifier graph uses patterns; qualifiers worded otherwise are found only by the sweep's similarity ranking. \textbf{Benchmark.} Traps are templated (v2 from real clauses) and were designed together with the system; liability caps only; one seed. \textbf{Scale of evaluation.} The model-judged results above use 30 questions and small free models. \textbf{Cost of baselines.} A frontier long-context baseline cannot read the 10,000-page rooms at all.
 
 \section*{Ethics Statement}
-The rooms consist of public contracts (CUAD, CC~BY~4.0) with fictitious planted provisions and company names. The system is a reading aid, not legal advice; its certificates state what was read and how likely a miss is, never that an answer is correct. \pending{AI-assistance statement: describe the use of AI coding and writing assistants.}
+The rooms consist of public contracts (CUAD, CC~BY~4.0) with fictitious planted provisions and company names. The system is a reading aid, not legal advice; its certificates state what was read and how likely a miss is, never that an answer is correct. The authors used AI coding and writing assistants (Claude Code) to implement and test the system, to script the experiments and to draft parts of the text. Every number in the paper comes from logged runs and was checked by the authors, who take full responsibility for the code, the results and the text. Language models used as components of the system, or to write the benchmark's clause templates, are described in \S\ref{sec:method} and \S\ref{sec:benchmark}.
 
 \bibliography{references}
 

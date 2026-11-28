@@ -1609,3 +1609,617 @@ question singles out the one asked about. The cost is a property of the question
 gate. Questions that name their contract (all CUAD questions do) open one contract. For the
 paper: report room-wide certificates as expensive by nature, and named-unit certificates as
 the practical case.
+
+## B7: Certify-style sufficiency baseline on the trap rooms (no model; 2026-11-28)
+
+Module `src/gnn_pruner/baselines/sufficiency.py`; runner `scripts/baseline_sufficiency.py`.
+Commands: `python scripts/baseline_sufficiency.py traps S traps2 S` (6 s) and
+`python scripts/baseline_sufficiency.py traps M traps2 M` (about 4 min). Both were re-run by a
+reviewer with identical numbers. The S command was run again during integration, also identical.
+
+These are the closure traps (far exception, override chain, unlinked carve-out, precedence):
+48 per S room and 288 per M room. No model is called. Every system gets an **oracle** judge
+that knows the gold, so differences come from the **stopping rule**, not from judging.
+
+**Method caveat.** This is a simplified re-implementation of Certify (Zhang & Sun) from the
+paper's description, not their code. It uses one flat Horn rule (`answer` ← every
+requirement) instead of a requirement hypergraph, and BM25 on the whole question instead of
+requirement-directed search for the open atoms.
+
+Systems:
+- **plain workers:** the evidence is the base clause the workers found. It reads nothing
+  else and issues no certificate.
+- **CoS closure:** `certify.closure.expand` from the base clause, with the oracle qualifier
+  worker of `ablations_structural.py`, then `precedence.order`. Certified = fixpoint reached,
+  no sweep candidate skipped, nothing left unjudged, no precedence conflict. These are the
+  structural conditions of `closure_certificate`; answer verification is not modelled
+  (there is no answer model).
+- **sufficiency (seeded):** the sufficiency reader started from the same base clause.
+  Requirements, built without a model: scope (the contract named by `route()`, with its
+  schedules), entity (capitalised names outside that title) and attribute (a sentence that
+  states a value, not a section number). It stops once the Horn closure derives `answer`
+  and issues a "sufficient" certificate, or abstains after 40 sentences. No reverse index,
+  no sweep, no precedence step.
+- **sufficiency (retrieval):** the same reader in Certify's own reading order: sentences of
+  the whole room ranked by BM25 on the question, one at a time. The oracle is a
+  **relevance oracle**: it accepts every gold sentence, superseded clauses included, as a
+  requirement-checking judge would. A superseded clause covers the requirements as well as
+  the amendment that replaced it.
+- **sufficiency (retrieval, rejects superseded):** the same, but the oracle also rejects
+  superseded clauses. That is knowledge only a defeasibility reader has, so this row is an
+  **upper bound** for the baseline.
+
+Columns:
+- **accuracy-proxy:** every gold provision that is not superseded is in the final evidence,
+  and every superseded provision in the evidence is marked superseded.
+- **false cert:** certified, but a required provision (the carve-out, the amendment, or the
+  schedule and its precedence clause) is missing.
+- **cert & wrong:** certified, but the accuracy-proxy fails.
+
+**M rooms, all four trap kinds pooled** (288 traps each):
+
+| Room | System | accuracy-proxy | required reached | certified | false cert | cert & wrong | mean sentences read |
+|---|---|---|---|---|---|---|---|
+| traps M | plain workers | 0/288 | 0/288 | n/a | n/a | n/a | - |
+| traps M | CoS closure | **282/288** | 287/288 | 282/288 | **1/288** | 5/288 | - |
+| traps M | sufficiency (seeded) | 0/288 | 0/288 | 288/288 | **288/288** | 288/288 | 0.0 |
+| traps M | sufficiency (retrieval) | 11/288 | 35/288 | 288/288 | **253/288** | 277/288 | 3.3 |
+| traps M | sufficiency (retrieval, rejects superseded) | 83/288 | 107/288 | 288/288 | **181/288** | 205/288 | 3.8 |
+| traps2 M | plain workers | 0/288 | 0/288 | n/a | n/a | n/a | - |
+| traps2 M | CoS closure | **270/288** | 280/288 | 282/288 | **8/288** | 16/288 | - |
+| traps2 M | sufficiency (seeded) | 0/288 | 0/288 | 288/288 | **288/288** | 288/288 | 0.0 |
+| traps2 M | sufficiency (retrieval) | 42/288 | 81/288 | 288/288 | **207/288** | 246/288 | 3.2 |
+| traps2 M | sufficiency (retrieval, rejects superseded) | 89/288 | 128/288 | 288/288 | **160/288** | 199/288 | 3.6 |
+
+**traps2 M by trap kind** (72 each; each cell is accuracy-proxy / false cert):
+
+| System | far exception | override chain | unlinked | precedence |
+|---|---|---|---|---|
+| CoS closure | 72/72 / 0 | 69/72 / 2 | 66/72 / 6 | 63/72 / 0 |
+| sufficiency (seeded) | 0/72 / 72 | 0/72 / 72 | 0/72 / 72 | 0/72 / 72 |
+| sufficiency (retrieval) | 0/72 / 33 | 25/72 / 47 | 17/72 / 55 | 0/72 / 72 |
+| sufficiency (retrieval, rejects superseded) | 0/72 / 33 | 72/72 / 0 | 17/72 / 55 | 0/72 / 72 |
+
+**traps M by trap kind** (72 each; each cell is accuracy-proxy / false cert):
+
+| System | far exception | override chain | unlinked | precedence |
+|---|---|---|---|---|
+| CoS closure | 72/72 / 0 | 70/72 / 1 | 72/72 / 0 | 68/72 / 0 |
+| sufficiency (seeded) | 0/72 / 72 | 0/72 / 72 | 0/72 / 72 | 0/72 / 72 |
+| sufficiency (retrieval) | 0/72 / 48 | 0/72 / 72 | 11/72 / 61 | 0/72 / 72 |
+| sufficiency (retrieval, rejects superseded) | 0/72 / 48 | 72/72 / 0 | 11/72 / 61 | 0/72 / 72 |
+
+**S rooms, pooled** (48 traps each; each cell is accuracy-proxy / certified / false cert):
+
+| System | traps S | traps2 S |
+|---|---|---|
+| CoS closure | 48/48 / 44/48 / 0 | 46/48 / 44/48 / 2 (both unlinked) |
+| sufficiency (seeded) | 0/48 / 48/48 / 48 | 0/48 / 48/48 / 48 |
+| sufficiency (retrieval) | 2/48 / 48/48 / 42 | 3/48 / 48/48 / 38 |
+| sufficiency (retrieval, rejects superseded) | 14/48 / 48/48 / 30 | 14/48 / 48/48 / 27 |
+| plain workers | 0/48 / n/a | 0/48 / n/a |
+
+What the numbers mean:
+- **Sufficiency certifies too early, even with a perfect judge.** The base clause names the
+  company, the contract and an amount, so it covers every requirement. The seeded reader
+  stops there after 0 further sentences and certifies a wrong or incomplete answer on every
+  trap. Its evidence is the same as plain workers'; it only adds a certificate.
+- **Certify's own reading order does not save it.** It reads 3 to 5 sentences and stops on
+  whichever gold sentence covers the requirements first. With the relevance oracle, override
+  chains usually stop on a superseded clause (in traps2 S, 11 of 12 retrieval runs did).
+  Sufficiency fails on override chains only when its judge cannot tell a superseded clause
+  from its amendment: with a judge that can, override chains become 72/72 on both M rooms.
+  Even then, far exceptions, unlinked carve-outs and precedence still give 181/288 (traps M)
+  and 160/288 (traps2 M) false certificates.
+- **Precedence is never answered under sufficiency** (0/72 on both M rooms, with either
+  judge): the reader stops on a cap without the clause that says which cap prevails.
+- **CoS false certificates are rare and are all sweep misses.** On traps2 M there are
+  8/288: 6 unlinked carve-outs the sweep did not reach and 2 override chains. Precedence
+  cases where the superseded base was not marked fail the accuracy-proxy but are not false
+  certificates (the "cert & wrong" column). CoS leaves 6/288 uncertified on each M room. In
+  traps2 S every uncertified case had sweep candidates that were never judged (sweep
+  budget); the M rooms were not diagnosed.
+- **The headline survives:** the base clause is sufficient but not complete. Sufficiency
+  never asks whether an unread provision changes the answer.
+- **Cross-check.** `scripts/ablations_structural.py traps2 M`, run the same day, gives
+  full-closure reach of 72, 70, 66 and 72 of 72, with superseded marked in 133/144. This
+  matches the CoS "required reached" column (280/288). It differs from the 2026-11-15 RQ5
+  table (65 unlinked, 69 precedence, 130/144) because the closure budgets in `closure.py`
+  have since changed (sweep 96 candidates, 4 rounds, 40 items; uncommitted at the time).
+- Only the four closure trap kinds were measured; existence and room-wide questions are not
+  covered. The requirement builder is a heuristic fitted to trap questions.
+
+## RQ5: gate-level ablations A4 (fixed k) and A5 (template canaries) (2026-11-28, no model)
+
+Module `src/gnn_pruner/certify/ablate_gate.py`; runner
+`scripts/ablations_gate.py <contracts|traps2> <S|M>` (52 s and 235 MB peak on contracts M;
+81 s and 247 MB on traps2 M). A reviewer re-ran all four rooms: the JSON outputs were
+identical apart from timing.
+
+The calibration is built as the certified benchmark system builds it: `calibrate(n=300,
+seed=0)` with the CUAD type library, in memory only. On traps2 S it gives exactly the k
+values and ranks of the cached `traps2_S.calibration.v2.json`. On contracts M the mutation
+misses match the U4 table (18 / 12 / 3 of 71); room k at α 0.90 is now 31 (was 30), most
+likely from later calibration changes (twin blanking); not investigated.
+
+Real ranks come from the gate's lexical signal: each chapter's best BM25 sentence for the
+question's words, with title words removed. Ties count against the question.
+- **CUAD questions and planted facts** count every gold chapter.
+- **Trap questions** count only the base clause (`gold_evidence[0]`). The gate has to reach
+  that clause; the exceptions are closure's job.
+
+Two views:
+- **room:** every question is treated as naming no unit (the RQ1 protocol).
+- **deployed:** the question is routed as the system routes it. A named unit of 6 chapters
+  or fewer is opened whole, and k plays no part. A larger named unit is ranked within itself
+  (unit table).
+
+"Fixed k" is the scope default used before calibration (`SCOPES`): 3 chapters, or 6 with
+the widening round. Every question here has scope "single".
+
+### A4: fixed k instead of canaries
+
+**Room view** (no unit named). Intervals are one-sided 95% Clopper–Pearson bounds.
+
+| Room | Budget | chapters opened (mean) | real miss | 95% bounds |
+|---|---|---|---|---|
+| contracts S (8 ch, n = 23) | fixed k = 3 | 3.0 | 9/23 = 39.1% | 22.2–58.3% |
+| | fixed 2k = 6 | 6.0 | 2/23 = 8.7% | 1.6–24.9% |
+| | calibrated α 0.90 / 0.95 / 0.98 | 6.2 / 7.5 / 7.7 | 13.0% / 0% / 0% | ub 30.4 / 12.2 / 12.2% |
+| contracts M (55 ch, n = 71) | fixed k = 3 | 3.0 | **67/71 = 94.4%** | 87.6–98.1% |
+| | fixed 2k = 6 | 6.0 | 60/71 = 84.5% | 75.7–91.1% |
+| | calibrated α 0.90 / 0.95 / 0.98 | 45.2 / 51.6 / 53.1 | 7.0% / 4.2% / 0% | ub 14.2 / 10.6 / 4.1% |
+| traps2 S (49 ch, n = 54) | fixed k = 3 | 3.0 | 2/54 = 3.7% | 0.7–11.2% |
+| | fixed 2k = 6 | 6.0 | 0/54 = 0% | 0–5.4% |
+| | calibrated α 0.90 / 0.95 / 0.98 | 49 / 49 / 49 (whole room) | 0% | ub 5.4% |
+| traps2 M (311 ch, n = 324) | fixed k = 3 | 3.0 | 34/324 = 10.5% | 7.8–13.7% |
+| | fixed 2k = 6 | 6.0 | 31/324 = 9.6% | 7.0–12.7% |
+| | calibrated α 0.90 / 0.95 / 0.98 | 311 / 311 / 311 (whole room) | 0% | ub 0.9% |
+
+Fixed-k misses by kind (k / 2k):
+- **contracts M:** CUAD 51/55 / 48/55; planted facts 12/12 / 8/12; two-hop 4/4 / 4/4.
+- **traps2 M:** existence questions 34/36 / 31/36. Far exception, override chain, unlinked
+  carve-out and precedence: 0/72 each. Those questions name a party, a rare word.
+
+**Deployed view:**
+- **contracts S and M:** every question names a contract of 5 chapters or fewer, so the
+  whole contract is opened. A4 has no effect. Gold outside the named contract: 2/23 (S) and
+  4/71 (M), all two-hop questions whose second fact is planted in another contract by design.
+- **traps2 S:** 11 of 54 questions name a unit of 9 chapters (contract, schedules,
+  amendments) and are ranked within it. Fixed k and calibrated k = 3 / 5 / 6 both miss 0/11
+  (ub 23.8%).
+- **traps2 M:** 84 of 324 questions do this (units of 7, 9 or 11 chapters: 48 / 28 / 8).
+  Both miss 0/84 (ub 3.5%).
+
+**What A4 shows:**
+- **A fixed k is not a guarantee.** With no unit named, k = 3 misses 39% of real questions on
+  the 130-page room and 94% on the 977-page room. A certificate that kept claiming "98%" on a
+  fixed budget would be wrong by a factor of up to 47.
+- **Caveat on the 94%.** In the room view a contracts question stripped of its contract name
+  is often ambiguous: the same clause type, and the same planted-fact template, appear in
+  several contracts, and ties count against the question. So the 94% measures ambiguity as
+  well as budget size. It is a property of the RQ1 protocol, not a gate weakness alone.
+- **Calibration stays honest by paying for it.** Measured misses stay at or below the stated
+  rate within the intervals, but the budget grows to most of the room: 45–53 of 55 chapters
+  on contracts M, and the whole room on traps2. In traps2 more than 10% of type canaries
+  score zero for their own question's words (21%, 63 of 300, on traps2 S), the U4.5 finding.
+- **In practice** every benchmark question names its unit, so k matters only for units
+  larger than 6 chapters. There the fixed and the calibrated budgets both reached every gold
+  base clause.
+
+### A5: template canaries instead of mutation canaries
+
+Template canaries are 300 fixed sentences, each stating an invented fact ("The pier licence
+held by Varnik Tolhurst carries registration number RC-4821."; 6 templates). They are
+planted like type canaries: in a hidden copy, in a random chapter of a random unit. Two
+lookups:
+- **question words:** the templated question's words, which name the invented fact, as a
+  needle test does.
+- **common words:** the canary's most common 10% of words. The query rule is then the same
+  as the mutation canaries'; the text and the placement differ (a template canary has no
+  source sentence, so it goes in a random chapter of a random unit; a mutation canary stays
+  in its source's unit, with the source blanked).
+
+Every real question is judged against one table (room view). "Optimistic" means the
+Clopper–Pearson lower bound of the real miss rate is above the stated 1 − α.
+
+| Room | Canaries | k at α 0.90 / 0.95 / 0.98 | canary miss at α 0.98 (ub) | real miss at α 0.90 / 0.95 / 0.98 (ub at 0.98) | optimistic at 0.98? |
+|---|---|---|---|---|---|
+| contracts S | mutation (own sentences) | 6 / 7 / 7 | 1.7% (3.5) | 8.7 / 4.3 / 4.3% (19.0) | no |
+| | type (real CUAD clauses) | 7 / 8 / 8 | 0% (1.0) | 4.3 / 0 / 0% (12.2) | no |
+| | template, question words | 3 / 3 / 3 | 0% (1.0) | **39.1 / 39.1 / 39.1%** (58.3) | **yes** |
+| | template, common words | 8 / 8 / 8 (whole room) | 0% (1.0) | 0 / 0 / 0% (12.2) | no |
+| contracts M | mutation | 31 / 38 / 46 | 0.7% (2.1) | 25.4 / 16.9 / 4.2% (10.6) | no (yes at 0.90 and 0.95) |
+| | type | 49 / 55 / 55 | 0% (1.0) | 1.4 / 0 / 0% (4.1) | no |
+| | template, question words | 3 / 4 / 4 | 1.7% (3.5) | **94.4 / 88.7 / 88.7%** (94.3) | **yes** |
+| | template, common words | 14 / 14 / 14 | 0% (1.0) | **56.3 / 56.3 / 56.3%** (66.4) | **yes** |
+| traps2 S | mutation | 10 / 17 / 27 | 1.3% (3.0) | 0 / 0 / 0% (5.4) | no |
+| | type | 49 / 49 / 49 | 0% (1.0) | 0 / 0 / 0% (5.4) | no |
+| | template, question words | 2 / 4 / 4 | 0% (1.0) | 5.6 / 1.9 / 1.9% (8.5) | no |
+| | template, common words | 12 / 12 / 13 | 0% (1.0) | 0 / 0 / 0% (5.4) | no |
+| traps2 M | mutation | 53 / 68 / 124 | 1.7% (3.5) | 0 / 0 / 0% (0.9) | no |
+| | type | 311 / 311 / 311 | 0% (1.0) | 0 / 0 / 0% (0.9) | no |
+| | template, question words | 3 / 4 / 5 | 0% (1.0) | **10.5 / 10.2 / 9.6%** (12.7) | **yes** |
+| | template, common words | 13 / 13 / 14 | 0% (1.0) | 6.8 / 6.8 / 6.8% (9.6) | yes |
+
+Rank shape, room table (p50 / p75 / p90 / p98 of the answer chapter's rank). The
+percentiles here are index-based (`sorted[int(p*n)]`) and can differ by up to 2 ranks from
+the U4 tables (contracts M real: 16/32/42/48 here; numpy "lower" gives 16/30/42/47; U4 had
+16/30/41/47).
+
+| Room | real | mutation | type | template, question | template, common |
+|---|---|---|---|---|---|
+| contracts S | 3/5/6/8 | 2/3/6/7 | 4/6/7/8 | 1/2/3/3 | 6/7/8/8 |
+| contracts M | 16/32/42/48 | 9/18/31/46 | 25/35/49/55 | 1/2/3/4 | 9/12/14/14 |
+| traps2 S | 1/2/2/4 | 3/6/10/27 | 8/29/49/49 | 1/2/2/4 | 9/10/12/13 |
+| traps2 M | 1/2/5/27 | 12/35/53/124 | 42/295/311/311 | 1/2/3/5 | 9/12/13/14 |
+
+**What A5 shows:**
+- **Template canaries looked up by their own question repeat the "naive canaries lie"
+  failure of U4.** They rank first almost always (p90 rank 2–3), so they promise 98% at 3–5
+  chapters. The real miss rate is then 39% (contracts S), 89% (contracts M) and 10%
+  (traps2 M), above the stated 2% with 95% confidence on three of the four rooms.
+- **Changing only the query does not repair them.** With the mutation canaries' common-word
+  query, template canaries still rank in a narrow band (p98 14 on both M rooms): their few
+  fixed wordings spread far less than real text. On contracts M they still miss 56% against
+  a stated 2–10%, and on traps2 M 6.8% against a stated 2%.
+- **Our canaries stay honest at α 0.98 in every room.** Mutation canaries alone are
+  optimistic only on contracts M at α 0.90 and 0.95 (25% and 17%, over all 71 questions; U4
+  attributes those misses to CUAD clause questions, this script does not break them down),
+  the gap type canaries were added for. Type canaries match real clause-type ranks.
+- **The traps2 rooms say less about canary design.** Trap questions name a party (a rare
+  word), so real ranks are near 1 and any wide budget covers them. Their misses under the
+  template designs come from the 36 existence questions.
+- The template design (6 fixed sentences) is one reading of "template canaries"; other
+  template sets could give other numbers.
+
+### A7: GNN gate instead of lexical gate (not measured)
+
+The trained CoarseGNN is present (`models/coarse_gnn_v2/{supervised,ppo}`, 298,241
+parameters, input size 781, trained on the synthetic `data/corpus_v1` with silver labels) and
+loads offline with `--with torch --with torch_geometric`. Scoring a benchmark room also needs
+MiniLM vectors for every paragraph and question (sentence-transformers), the old
+DocumentIndex and four-layer graph over the room, and a map from its L3 paragraphs to the
+tree's chapters. sentence-transformers was not allowed for this task, so A7 is still to do
+(S and M only, run alone).
+
+## RQ4: cost curves (offline) and Q7.1 answer order (2026-11-28, no model)
+
+Scripts `scripts/cost_curves.py` and `scripts/check_answer_order.py`; data in
+`paper_cs/data/cost_*.dat`. Commands:
+`python scripts/cost_curves.py contracts_S contracts_M traps2_S traps2_M --cal-dir <scratch> --out paper_cs/data`
+(26 s), then `python scripts/cost_curves.py --runs-only`, then
+`python scripts/check_answer_order.py`. A reviewer regenerated every output byte-identically
+and checked every number below.
+
+Calibration settings: n = 300, seed 0, CUAD type canaries. traps2_S uses the benchmark's
+cached calibration (a recompute gave identical k and ranks). contracts_S, contracts_M and
+traps2_M were recomputed with the same settings; those copies are kept outside
+`data/longbench`, so the benchmark is unchanged.
+
+### Calibrated budget k (chapters to open), from the canaries alone
+
+Each cell is k at α 0.90 / 0.95 / 0.98. The room table ranks among every chapter; the unit
+table ranks within the named unit.
+
+| Room (chapters) | room: all | room: fact | room: clause | room: qualifier | room: type | unit: type |
+|---|---|---|---|---|---|---|
+| contracts_S (8) | 6 / 7 / 7 | 4 / 6 / 7 | 7 / 8 / 8 | 7 / 7 / 8 | 7 / 8 / 8 | 3 / 4 / 4 |
+| contracts_M (55) | 31 / 38 / 46 | 31 / 39 / 46 | 30 / 36 / 40 | 42 / 51 / 55 | 49 / 55 / 55 | 3 / 4 / 4 |
+| traps2_S (49) | 10 / 17 / 27 | 8 / 10 / 20 | 8 / 10 / 17 | 27 / 31 / 49 | 49 / 49 / 49 | 3 / 5 / 6 |
+| traps2_M (311) | 53 / 68 / 124 | 49 / 55 / 76 | 44 / 59 / 139 | 104 / 168 / 203 | 311 / 311 / 311 | 3 / 5 / 6 |
+
+Canary miss rates at k, with the Clopper–Pearson 95% upper bound in brackets:
+- traps2_M unit/type: 0.083 (0.114) / 0.020 (0.039) / 0.003 (0.016).
+- traps2_M room/all: 0.097 (0.130) / 0.047 (0.072) / 0.017 (0.035).
+- contracts_M room/all: 0.097 (0.130) / 0.047 (0.072) / 0.007 (0.021).
+
+In the traps2 rooms type canaries rank last in the room table, so a clause-type question
+that names no unit would read the whole room at every α.
+
+### What certification costs on the real benchmark questions
+
+Each question was replayed through routing, the reading plan and the lexical ranking, with no
+model. The chapters counted are the ones `certified_alpha` requires opened. "Main clause
+outside" checks only the first gold provision; "any gold outside" checks every gold provision
+(same at every α).
+
+| Room | Questions | Basis | Chapters (0.90 / 0.95 / 0.98) | Share of room tokens | Main clause outside needed chapters | Any gold outside |
+|---|---|---|---|---|---|---|
+| contracts_S | 42 | all named | 1.50 at every α | 17.8% | 0/23 (upper 12.2%) | 0/23 |
+| contracts_M | 109 | all named | 1.30 at every α | 2.35% | 0/71 (upper 4.1%) | 0/71 |
+| traps2_S | 62 | 48 named, 12 unit, 2 list | 3.16 / 3.77 / 4.29 | 22.2% / 22.2% / 22.2% | 0/54 (upper 5.4%) | 8/54 (14.8%) |
+| traps2_S, unit clause questions | 10 | unit | 3 / 5 / 6 | 49.7% / 49.8% / 49.9% | 0/10 (upper 25.9%) | 0/10 |
+| traps2_S, room-wide list questions | 2 | room k | 10 / 17 / 27 | 97.7% / 98.2% / 98.6% | n/a | n/a |
+| traps2_M | 361 | 269 named, 91 unit, 1 threshold | 3.88 / 4.38 / 4.63 | 2.34% at every α | 0/324 (upper 0.92%) | 24/324 (7.4%) |
+| traps2_M, unit clause questions | 78 | unit | 3 / 5 / 6 | 3.24% / 3.26% / 3.27% | 0/78 (upper 3.8%) | 6/78 (7.7%) |
+| traps2_M, room-wide list question | 1 | threshold | 311 (whole room) | 100% | n/a | n/a |
+
+The "any gold outside" cases are far exceptions and override chains whose exception or
+amendment sits in a chapter the reading plan does not open (traps2_S: all 8 are named clause
+questions, 8/38; traps2_M: named clause 18/210, unit clause 6/78, existence 0). The closure
+must reach them; the reading plan does not.
+
+What this means:
+- **Contracts rooms.** Every contracts question names its contract; the certificate rests on
+  reading that contract whole, so the cost does not move with α.
+- **Raising α is nearly free for unit questions.** In traps2, going from 0.90 to 0.98 adds
+  about 3 chapters, under 0.1 points of the room's tokens.
+- **Chapter counts mislead in S rooms.** In traps2_S one chapter holds 49.5% of the room's
+  tokens.
+- **Room-wide list questions cost the whole room** (98–100%), as in U4.5.
+- **For named questions the main-clause check only tests routing:** gold is searched inside
+  the named unit, which is opened whole. The unit-basis rows test the calibrated ranking:
+  it finds the main clause for 78/78 unit questions on traps2_M, but for 6/78 a qualifying
+  provision lies outside the top k, so the certificate there rests on the closure.
+
+### Model calls per question on saved runs (read-only; gemini-3.5-flash-lite)
+
+The run files are snapshots of runs written by background jobs. The gemini-3.1 traps2_S
+certify run was still being written (5 rows at the snapshot, 7 at review) and is **not
+reported** until it finishes.
+
+| Run | Questions | Calls | Input tokens | Output tokens | Seconds |
+|---|---|---|---|---|---|
+| traps_S workers | 30 | 5.40 | 6,671 | 391 | 34.9 |
+| traps_S certify, all | 30 | 7.83 | 8,432 | 863 | 50.6 |
+| traps_S certify, closure | 27 | 7.30 | 7,371 | 886 | 47.3 |
+| traps_S certify, absence | 3 | 12.67 | 17,982 | 653 | 80.7 |
+| traps2_S workers (stopped at 20) | 20 | 5.60 | 7,827 | 429 | 39.0 |
+| traps2_S certify, same 20 questions | 20 | 12.00 | 14,313 | 1,685 | 77.8 |
+| traps2_S certify, all | 30 | 11.53 | 13,434 | 1,641 | 74.8 |
+| traps2_S certify, closure | 16 | 8.75 | 9,379 | 1,454 | 57.0 |
+| traps2_S certify, uncertified | 11 | 14.82 | 17,006 | 2,147 | 95.8 |
+| traps2_S certify, absence | 3 | 14.33 | 21,958 | 783 | 92.9 |
+
+Certification compared with plain workers on the same questions:
+- **traps_S:** 1.45x the calls, 1.26x the input tokens, 1.45x the time.
+- **traps2_S (20 common questions):** 2.1x the calls, 1.8x the input tokens, 2.0x the time.
+
+On traps2_S, uncertified (14.8 calls) and absence (14.3) outcomes are the most expensive; on
+traps_S absence costs 12.7 calls. Seconds are wall-clock (`llm_ms`) and include provider waits.
+
+### Q7.1 answer order
+
+For each saved certified answer the checker asks: is the main clause cited first, then any
+qualifications, then any overrides? And is every main / qualification / override item in the
+pack cited? Pack items are recovered by cutting `pack_text` back into E-labelled items with
+the room's tree (every pack sentence matched).
+
+| Run | Checkable | In order | All cited | Both |
+|---|---|---|---|---|
+| traps2_S certify, gemini-3.5 | 22 of 23 trap answers | 21/22 (95%) | 21/22 (95%) | 20/22 (91%) |
+| traps_S certify, gemini-3.5 | 0 of 24 (rows have no stored pack_text) | n/a | n/a | n/a |
+
+Violations:
+- **override_chain-S-1 (out of order).** The answer gives the final amended cap first [E1],
+  then the earlier limits [E2], and cites the original clause [E3] last. The checker applies
+  the requirement literally (main clause first); a "final value first" variant is not
+  reported.
+- **precedence-S-18 (not all cited, and wrong).** The pack held the precedence clause (E6)
+  but not the schedule's cap. The answer cited only the main clause and states the
+  superseded 500,000 USD body cap; the schedule's 250,000 USD cap was not in the pack. It
+  still counts as "in order", because the order check does not judge correctness.
+
+Limits: a pack item dropped by the token budget keeps its number, and the checker catches a
+shifted label only if a label beyond the item count is cited (none was). The gemini-3.1 run
+(4 checkable rows at the snapshot) is left out until it finishes.
+
+## B2: strong RAG (BM25 + dense + cross-encoder reranker), retrieval only (2026-11-28)
+
+Module `src/gnn_pruner/baselines/rerank.py`; runner `scripts/baseline_rerank.py <family> <tier>`
+(`--matched <CoS run file>` for the same-tokens table); longbench system `--system rerank`
+(registered, not yet run end to end). No answer model and no API calls; one download (the
+cross-encoder weights). Only questions with gold text are read. A reviewer re-ran all four
+rooms and matched every table cell.
+
+How it works:
+- **Chunks:** about 128 tokens of consecutive sentences, never crossing a chapter, each
+  headed "chapter / section".
+- **Candidates:** top 100 chunks from BM25 and top 100 from dense search (all-MiniLM-L6-v2),
+  fused by reciprocal rank (k = 60).
+- **Rerank:** the best 50 fused chunks go to cross-encoder/ms-marco-MiniLM-L-6-v2.
+- **Pack:** chunks in reranked order while they fit the budget.
+- **Budget:** 400 tokens, the rounded mean CoS pack on traps2 S (395 tokens, 30 rows of
+  `long_traps2_S_workers_certify_gemini-gemini-3.5-flash-lite.jsonl`; median 284, max 1,748).
+  800 tokens is shown for context.
+
+Scoring:
+- **Hit:** word-3-gram coverage of the gold text ≥ 0.5; a two-hop question needs both parts.
+- **Traps:** "base" = the base clause is in the pack; "override" = every required provision
+  is in the pack, exactly; "complete" = both.
+
+Costs (reviewer's measurement on a shared machine): reranking about 330–410 ms per question
+(median); index build about 6 s on S and 30–40 s on M once chunk vectors are cached (53–67 s
+the first time); peak memory 405–425 MB on cached runs.
+
+### contracts (evidence hit)
+
+| Room | Variant | tokens | cuad | needle | needle_2hop | all |
+|---|---|---|---|---|---|---|
+| S (777 chunks) | bm25 @400 | 393 | 0.60 (15) | 0.83 (6) | 1.00 (2) | 0.70 (23) |
+| S | dense @400 | 393 | 0.53 | 0.50 | 0.00 | 0.48 |
+| S | fused @400 | 395 | 0.60 | 0.83 | 0.00 | 0.61 |
+| S | **rerank @400** | 395 | **0.80** | 0.83 | 1.00 | **0.83** |
+| S | rerank @800 | 791 | 0.87 | 0.83 | 1.00 | 0.87 |
+| M (5,417 chunks) | bm25 @400 | 390 | 0.51 (55) | 0.75 (12) | 1.00 (4) | 0.58 (71) |
+| M | dense @400 | 393 | 0.56 | 0.58 | 0.00 | 0.54 |
+| M | fused @400 | 393 | 0.56 | 0.75 | 0.50 | 0.59 |
+| M | **rerank @400** | 393 | **0.75** | 0.83 | 0.50 | **0.75** |
+| M | rerank @800 | 790 | 0.80 | 0.83 | 0.50 | 0.79 |
+
+For reference, the existing plain-RAG runs (read from their files): `rag` top-5 cosine 0.57
+on S at about 1,370 tokens and 0.41 on M at about 1,065 tokens; `rag1` top-1 0.17 on S and
+0.13 on M at about 170 tokens.
+
+### traps2 (base / override in pack / complete)
+
+| Room | Variant | tokens | far_exception | override_chain | unlinked | precedence | existence hit |
+|---|---|---|---|---|---|---|---|
+| S (872 chunks) | bm25 @400 | 395 | 1.00 / 0.92 / 0.92 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 0.00 / 0.00 | 1.00 (6) |
+| S | fused @400 | 397 | 0.83 / 0.83 / 0.67 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 0.17 / 0.17 | 0.67 |
+| S | **rerank @400** | 395 | 1.00 / 0.83 / 0.83 | 1.00 / 1.00 / 1.00 | 1.00 / 0.75 / 0.75 | 1.00 / 0.08 / 0.08 | 1.00 |
+| S | rerank @800 | 795 | 1.00 / 0.83 / 0.83 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 0.08 / 0.08 | 1.00 |
+| M (5,987 chunks) | bm25 @400 | 392 | 1.00 / 0.79 / 0.79 | 0.99 / 1.00 / 0.99 | 1.00 / 0.97 / 0.97 | 0.99 / 0.03 / 0.03 | 0.67 (36) |
+| M | fused @400 | 395 | 0.97 / 0.82 / 0.79 | 0.99 / 1.00 / 0.99 | 1.00 / 0.96 / 0.96 | 0.97 / 0.03 / 0.03 | 0.53 |
+| M | **rerank @400** | 392 | 1.00 / 0.82 / 0.82 | 1.00 / 0.99 / 0.99 | 1.00 / 0.75 / 0.75 | 1.00 / 0.01 / 0.01 | 0.89 |
+| M | rerank @800 | 792 | 1.00 / 0.92 / 0.92 | 1.00 / 1.00 / 1.00 | 1.00 / 0.99 / 0.99 | 1.00 / 0.04 / 0.04 | 0.89 |
+
+12 questions per trap kind on S, 72 on M. Existence hit covers only "yes" questions with
+gold text (6 on S, 36 on M).
+
+**Same tokens, same questions:** each question gets exactly the tokens its CoS pack used (26
+questions of the traps2 S CoS run, gemini-3.5-flash-lite, that have gold text; uncommitted
+run file).
+
+| | tokens | far_exception | override_chain | unlinked | precedence | existence hit |
+|---|---|---|---|---|---|---|
+| rerank @CoS tokens | 441 | 1.00 / 0.83 / 0.83 (6) | 1.00 / 0.83 / 0.83 (6) | 0.83 / 0.50 / 0.50 (6) | 0.80 / 0.00 / 0.00 (5) | 1.00 (3) |
+| CoS (its run file) | 446 | 1.00 / 0.83 / 0.83 | 1.00 / 1.00 / 1.00 | 1.00 / 0.83 / 0.83 | 1.00 / 0.80 / 0.80 | 1.00 |
+
+Precedence qualifier recall (share of the 2 required provisions found): CoS 0.90 against
+rerank 0.20 on the same questions.
+
+**How deep the override sits** (median tokens a pack needs before every required provision is
+in it; "missed" = a provision is not among the ranked candidates at all):
+
+| Room | Ranking | far_exception | override_chain | unlinked | precedence |
+|---|---|---|---|---|---|
+| S | fused | 121 (0/12) | 141 (0/12) | 182 (0/12) | 2,950 (missed 5/12) |
+| S | rerank | 165 (0/12) | 157 (0/12) | 283 (0/12) | 2,437 (missed 5/12) |
+| M | fused | 136 (1/72) | 138 (0/72) | 149 (0/72) | 3,507 (missed 9/72) |
+| M | rerank | 169 (2/72) | 160 (0/72) | 283 (0/72) | 2,393 (missed 38/72) |
+
+What the numbers mean:
+1. **The reranker earns its place on plain questions.** At 400 tokens it lifts contracts
+   evidence hit from 0.59–0.61 (fused) to 0.75 (M) and 0.83 (S), far above plain top-k RAG
+   (0.41–0.57 at about 1,000–1,400 tokens). B2 is a fair strong baseline.
+2. **Exceptions near the base clause are mostly caught.** At 400 tokens B2 holds both the base
+   clause and the override for 0.82 of far exceptions and 0.99 of override chains on M.
+3. **The reranker hurts the unlinked carve-out.** On M the override is in the pack for 0.75
+   after reranking, against 0.96–0.97 for fused or BM25 alone. The carve-out names neither
+   the party nor an amount, so the reranker scores it below look-alike cap clauses.
+4. **Precedence is where any retriever fails.** The clause that decides which cap wins shares
+   no words with "What is the maximum liability of X?". At 400 tokens it is in the pack for
+   0.01 (rerank) to 0.03 (fused) of questions on M. On M it falls outside the reranked 50 for
+   38 of 72 questions. On the same questions with the same tokens CoS holds it for 4 of 5.
+   The gap comes from the qualifier closure, not from a bigger budget.
+5. **Caveat.** The same-budget comparison covers 26 traps2 S questions from one uncommitted
+   CoS run; treat it as indicative until CoS is run on M. The cross-encoder was trained on MS
+   MARCO web search, not legal text.
+
+## U4.6: calibration cached next to the tree (2026-11-28, engineering; no new measurement)
+
+`upload.py` now stores the calibration at `data/trees/<name>-<hash>.calibration.v2.json`,
+under the tree's key (`calibration_path_for`, `save_calibration`, `load_calibration`,
+`drop_calibration`). A tree rebuilt from the file drops its stale calibration. The deployed
+`Session` (`certify/service.py`) loads and saves through these; it still reads the old
+`data/sessions/<sha16>.calibration.v2.json` as a fallback, and ignores a stored calibration
+whose chapter count differs from the index or that is damaged. Benchmark calibrations (next
+to the rooms in `data/longbench`) are untouched.
+
+Read-only check of the stored fields on the existing contracts_S calibration (made in an
+earlier session; reproduced by a reviewer): 300 canaries; at α 0.98, all classes k = 7 of 8
+chapters, miss 0.0167, Clopper–Pearson upper 0.0347; type canaries k = 8, miss 0, upper
+0.0099 (= 1 − 0.05^(1/300)). So the certificate text can quote the miss rate and its bound
+without recalibrating.
+
+## T8: extra 100-page trap rooms (`traps2_S2` … `traps2_S6`), 2026-11-28 (no model)
+
+One 100-page room holds only ~60 traps at a realistic density (at most 12 per contract;
+~5 contracts fill 100 pages), so more 100-page questions come from more rooms. The contracts
+come from the 1,000-page tier minus the 100-page room (seed 7), shuffled with seed 7+101 and
+dealt into rooms. A room closes at 100 pages of contract text, and no contract may push it
+past 140 pages. Room k plants with seed 7+1000k.
+
+Build: `python -m gnn_pruner.certify.traps rooms --name traps2 --library eval/traps2/clause_templates.json --rooms 5`.
+Validate: `python -m gnn_pruner.certify.traps check --name traps2 --labels S,S2,S3,S4,S5,S6,M`.
+
+**Existing rooms unchanged.** traps2 S and M rebuilt into a temporary directory before and
+after the change match byte for byte (sha256 traps2_S.md 2337c4bf…f79338, traps2_S.jsonl
+9d8acb03…0dde31, traps2_M.md 7a6abd78…d76052, traps2_M.jsonl 28e44635…814d58). The v1 traps S
+and M files also rebuild identically. A reviewer rebuilt S2–S6 and got identical files.
+
+| Room | Contracts | Pages | Questions | far exc. | chain | unlinked | precedence | existence (yes/no) | room-wide | Median / max distance (pp)¹ | Validator problems |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| S (existing) | 5 | 144 | 62 | 12 | 12 | 12 | 12 | 12 (6/6) | 2 | 25.9 / 141.3 | 0 |
+| S2 | 8 | 158 | 98 | 20 | 19 | 19 | 19 | 19 (10/9) | 2 | 26.8 / 155.4 | 0 |
+| S3 | 4 | 136 | 50 | 10 | 10 | 10 | 9 | 9 (5/4) | 2 | 32.6 / 130.7 | 0 |
+| S4 | 2 | 114 | 26 | 5 | 5 | 5 | 5 | 4 (2/2) | 2 | 47.6 / 111.8 | 0 |
+| S5 | 10 | 133 | 122 | 24 | 24 | 24 | 24 | 24 (12/12) | 2 | 11.1 / 127.2 | 0 |
+| S6 | 5 | 120 | 62 | 12 | 12 | 12 | 12 | 12 (6/6) | 2 | 19.8 / 120.0 | 0 |
+| **S2–S6** | 29 | 661 | **358** (348 trap + 10 room-wide) | 71 | 70 | 70 | 69 | 68 | 10 | | 0 |
+| **S + S2–S6** | 34 | 805 | **420** (408 trap + 12 room-wide) | 83 | 82 | 82 | 81 | 80 | 12 | | 0 |
+
+¹ Liability traps only; existence questions excluded. With every question that has
+`distance_pages`, the medians are S 20.0, S2 20.5, S3 30.4, S4 36.9, S5 10.5, S6 18.7; the
+maxima are the same.
+
+Each extra room has one escrow question (2–3 gold contracts) and one "absent" room-wide
+question (S2 non-compete; S3, S4, S6 most favored nation; S5 price restriction).
+
+**Independence.** The rooms share no contract with traps2_S, with each other, or with the
+clause templates' source contracts (tier L). They are **not** independent of traps2_M: all 29
+contracts of S2–S6 also occur in traps2_M (the 1,000-page room holds every tier-M contract),
+with different planted traps. Results pooled across the S rooms and M do not come from
+disjoint contracts.
+
+The validator (`traps.check`) re-reads the rendered room and checks unique ids; gold,
+required and superseded sentences present (required and superseded inside the gold); each
+base clause under its own "### N. Limitation of Liability" heading with no planted number
+used twice in a contract; trap gold inside its own documents; a "no" question's clause words
+absent from the contract, its amendments and side letters; the escrow gold equal to the
+contracts containing "escrow" (missing and extra both flagged); an absent room-wide type in no
+document. It reports 0 problems for traps2 S, S2–S6 and M, and flags the known v1
+section-number collisions (5 problems in traps_S, 34 in traps_M).
+
+**Structural reach** (no model, oracle qualifier; `scripts/ablations_structural.py traps2 <room>`, full variant):
+
+| Room | far exception | override chain | unlinked | precedence | superseded marked |
+|---|---|---|---|---|---|
+| S | 12/12 | 12/12 | 10/12 | 12/12 | 24/24 |
+| S2 | 20/20 | 19/19 | 15/19 | 19/19 | 38/38 |
+| S3 | 10/10 | 10/10 | 9/10 | 9/9 | 18/19 |
+| S4 | 4/5 | 4/5 | 4/5 | 5/5 | 5/10 |
+| S5 | 24/24 | 24/24 | 21/24 | 24/24 | 47/48 |
+| S6 | 12/12 | 12/12 | 10/12 | 12/12 | 24/24 |
+
+What the numbers mean:
+- The 100-page size now has 408 trap questions over 34 contracts instead of 60 over 5, so
+  room-to-room variance can be measured.
+- Unlinked carve-outs are the main miss at S, as at M.
+- **S4 exposes a tree-builder defect, not a room defect.** S4 has 2 contracts, each with 12
+  traps and 12 look-alikes. The tree builder turned the Franchise Agreement's planted
+  "### N. Limitation of Liability" sections into chapters of their own (ch5–ch24), so the
+  side letter and amendments citing "Section N of the Franchise Agreement" get 0 reverse
+  links. In 4 of S4's precedence cases the base clause stays "governs" with precedence on but
+  becomes "superseded" with precedence off (no-precedence row: superseded 9/10 against 5/10).
+- `longbench_eval.py --tier` still accepts only S, M and L, so the new rooms cannot yet be
+  run through the benchmark runner. No calibration caches or model results exist for them.
+- The structural numbers were measured on a working tree holding other uncommitted edits to
+  `qualifiers.py` and `closure.py`; they may shift once those settle. Room bytes and question
+  counts do not depend on them.
+
+## D9: anonymised review release (2026-11-28, no model; not independently reviewed)
+
+Built with `scripts/make_review_release.sh <OUT_DIR>` (refuses any folder inside the repo).
+It copies src, scripts, tests, app, examples, eval (git-tracked `eval/long/*.jsonl` and
+`eval/traps2`), `docs/TRAPS_DATA_CARD.md`, `pyproject.toml` and `docs/REVIEW_README.md` (as
+README.md); it never copies data/, models/, eval/runs/, .git, paper/, paper_cs/ or other docs.
+
+| Reading | Value |
+|---|---|
+| Files in the release | 156 (+ MANIFEST.txt) |
+| Size unpacked / zip | 4,290,486 bytes / 795,921 bytes |
+| Package renamed | gnn_pruner → cos_qa: 323 replacements in 66 files |
+| Other scrub replacements | 1 (a docstring citing an excluded doc); 0 names, emails, usernames, local paths or institute strings |
+| Identifying or key-like strings left (final check) | 0 |
+| Offline tests on the release copy | 281 passed, 15 skipped (5 more skip because data/ is not shipped) |
+
+- The identifying strings occur only in files the release does not copy; the scrub and the
+  final check are second and third lines of defence. A planted copy with names, emails,
+  paths and a fake key was scrubbed or failed as intended.
+- The release is a snapshot of the working tree, including uncommitted edits; build the
+  submission archive from a committed final state. The untracked `traps2_S2..S6` question
+  files are not shipped until committed. The student-id pattern is a guess
+  (`STUDENT_ID_RE`). Rebuilding the benchmark from CUAD was not tested (the build writes L).

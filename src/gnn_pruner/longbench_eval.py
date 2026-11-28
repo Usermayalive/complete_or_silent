@@ -8,6 +8,8 @@ Systems (one per process, so a 10,000-page document fits in memory):
   - ~300-token chunks, each prefixed with its chapter / section titles
   - MiniLM embeddings, top-5 cosine (~1,300 tokens)
 - ``rag1``: the same at top-1 (~300 tokens, the pipeline's budget)
+- ``rerank``: baseline B2, strong RAG: BM25 + dense + cross-encoder at the CoS pack budget
+  (``baselines/rerank.py``)
 - ``full``: the whole document sent to the model (long context). Only with ``--llm``, and
   only where the document fits the model.
 - ``workers``: chapter workers + central board behind the relevance gate (steps 3-4).
@@ -171,6 +173,10 @@ def make_system(name: str, doc: str, embedder) -> Callable[[str], Tuple[object, 
         return RagBaseline(doc, embedder).ask
     if name == "rag1":   # same evidence budget as our pipeline (~300 tokens)
         return RagBaseline(doc, embedder, k=1).ask
+    if name == "rerank":   # B2: BM25 + dense + cross-encoder, ~400-token pack (the CoS pack)
+        from .baselines.rerank import RerankBaseline
+
+        return RerankBaseline(doc, embedder).ask
     raise ValueError(name)
 
 
@@ -307,6 +313,8 @@ def run(family: str, tier: str, system: str, llm: Optional[str] = None, judge_sp
                     row["hit"] = row["coverage"] >= HIT
                 if case.tags.get("answers"):
                     row["answer_overlap"] = round(answer_overlap(case.tags["answers"], text), 3)
+                if system == "rerank":
+                    _score_traps(row, case, text)
                 if level is not None:
                     row["would_abstain"] = level == "insufficient"
                 if provider is not None:
@@ -421,6 +429,15 @@ def trap_correct(answer: str, case) -> bool:
     return ok
 
 
+def _provision_in(provision: str, have: str) -> bool:
+    """A required provision is in the evidence when each of its operative sentences (those
+    carrying a number: section, amount) is, exactly; a framing sentence ("This side letter
+    supplements the …") need not be. A provision with no number must appear whole."""
+    sentences = [s for s in re.split(r"(?<=[.;])\s+(?=[A-Z])", provision) if s.strip()]
+    operative = [s for s in sentences if re.search(r"\d", s)] or [provision]
+    return all(_norm(s) in have for s in operative)
+
+
 def _score_traps(row: Dict, case, pack_text: str) -> None:
     """Trap metrics (family ``traps``): ``qualifier_recall`` = share of the required
     sentences present in the evidence; ``certificate_correct`` = the certificate kind the
@@ -432,7 +449,7 @@ def _score_traps(row: Dict, case, pack_text: str) -> None:
     required = tags.get("required") or []
     if required:   # exact (whitespace / case normalised): look-alikes differ only in an amount or name
         have = _norm(pack_text)
-        row["qualifier_recall"] = round(sum(_norm(q) in have for q in required) / len(required), 3)
+        row["qualifier_recall"] = round(sum(_provision_in(q, have) for q in required) / len(required), 3)
     row["pack_text"] = pack_text   # kept so the evidence can be re-scored without new model calls
     if "certificate" in row:
         row["certificate_correct"] = row["certificate"] == tags.get("certificate")
@@ -552,7 +569,7 @@ def main() -> None:
     parser.add_argument("--family", required=True, choices=["contracts", "books", "traps", "traps2"])
     parser.add_argument("--tier", required=True, choices=["S", "M", "L"])
     parser.add_argument("--system", choices=["rule", "v3", "rag", "rag1", "full", "workers", "workers_nogate",
-                                             "workers_certify", "coa"])
+                                             "workers_certify", "coa", "rerank"])
     parser.add_argument("--llm")
     parser.add_argument("--judge")
     parser.add_argument("--limit", type=int)

@@ -1,0 +1,9 @@
+# Local testing only: the app listens on this machine, not the network.
+[server]
+address = "127.0.0.1"
+port = 8501
+headless = true
+maxUploadSize = 500
+
+[browser]
+gatherUsageStats = false

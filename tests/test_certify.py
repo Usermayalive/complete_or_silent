@@ -607,3 +607,128 @@ def test_room_wide_questions_use_a_calibrated_score_threshold():
     opened = above_threshold(scores, plan.threshold, chapters)
     assert certified_alpha(cal, plan, opened, chapters, scores) is not None
     assert certified_alpha(cal, plan, [], chapters, scores) is None or plan.threshold > 1
+
+
+# ------------------------------------------------------------- testing tool
+
+def test_session_prepares_once_asks_and_logs(tmp_path, monkeypatch):
+    import json as _json
+    from gnn_pruner.certify import service
+    doc = tmp_path / "room.md"
+    doc.write_text(ROOM)
+    monkeypatch.setattr(service, "SESSIONS", tmp_path / "sessions")
+    monkeypatch.setattr(service, "LOG", tmp_path / "log.jsonl")
+    import gnn_pruner.upload as up
+    monkeypatch.setattr(up, "DEFAULT_CACHE", tmp_path / "trees")
+    s = service.Session(str(doc), provider=CertifyingModel("12 months"), enrich=False, canaries=20, progress=None)
+    assert s.summary["qualifier_links"] > 0 and list((tmp_path / "trees").glob("*.calibration.v2.json"))
+    r = s.ask("What is ACME's maximum liability under the Master Services Agreement between BETA Logistics and ACME?",
+              alpha=0.9)
+    assert r["certificate"]["kind"] in ("closure", "uncertified") and r["quotes"] and r["calls"] > 0
+    assert "CERTIFICATE" in service.render(r)
+    assert all(q["where"].startswith(("Master Services Agreement", "Amendment")) or q["role"] != "answer"
+               for q in r["quotes"])                                    # stays in the named contract
+    logged = [_json.loads(l) for l in (tmp_path / "log.jsonl").read_text().splitlines()]
+    assert logged[0]["question"].startswith("What is ACME") and logged[0]["certificate"] == r["certificate"]["kind"]
+
+
+def test_room_wide_not_found_for_clauses_needs_type_canaries():
+    from gnn_pruner.certify.certificate import Certificate
+    from gnn_pruner.certify.plan import ReadingPlan
+    from gnn_pruner.certify.service import downgrade_without_type_canaries as down
+    room_plan = ReadingPlan(0.98, "clause", "room", 5)
+    assert down(Certificate("absence", level=0.98), room_plan, False).kind == "uncertified"
+    assert down(Certificate("absence", level=0.98), room_plan, True).kind == "absence"
+    assert down(Certificate("absence", level=0.98), ReadingPlan(0.98, "fact", "room", 5), False).kind == "absence"
+    assert down(Certificate("absence", level=0.98), ReadingPlan(0.98, "clause", "named", 2), False).kind == "absence"
+
+
+# ------------------------------------------------- calibration cached next to the tree (U4.6)
+
+def test_calibration_is_cached_next_to_the_tree_with_miss_rate_and_upper_bound(tmp_path):
+    import json as _json
+    from pathlib import Path
+    from gnn_pruner.certify.canaries import calibrate
+    from gnn_pruner.upload import calibration_path, cache_path, load_calibration, save_calibration, upload
+    doc = tmp_path / "room.md"
+    doc.write_text(ROOM)
+    tree = upload(str(doc), cache_dir=tmp_path / "trees", enrich=False)
+    tree_file = tree.root.metadata["cache"]
+    assert tree_file == str(cache_path(str(doc), tmp_path / "trees"))
+    cal = calibrate(tree, n=20, seed=0)
+    stored = save_calibration(cal, tree_file)
+    # same folder, same key as the tree
+    assert stored == calibration_path(str(doc), tmp_path / "trees")
+    assert stored.parent == tmp_path / "trees" and stored.name == Path(tree_file).stem + ".calibration.v2.json"
+    raw = _json.loads(stored.read_text())
+    for classes in raw["tables"].values():         # the measured miss rate and its CP upper bound are kept
+        for c in classes.values():
+            assert set(c["miss_at_k"]) == set(c["k"]) == set(c["miss_upper"])
+            assert all(c["miss_upper"][a] >= c["miss_at_k"][a] for a in c["k"])
+    assert load_calibration(tree_file).to_dict() == cal.to_dict()
+    assert load_calibration(tree_file, chapters=cal.chapters + 1) is None          # made for another tree: stale
+    # rebuilding the tree drops its calibration
+    upload(str(doc), cache_dir=tmp_path / "trees", enrich=False, rebuild=True)
+    assert not stored.exists() and load_calibration(tree_file) is None
+
+
+def test_old_session_calibration_is_still_read_and_moved_next_to_the_tree(tmp_path):
+    from gnn_pruner.certify.canaries import calibrate
+    from gnn_pruner.upload import calibration_path_for, load_calibration, upload
+    doc = tmp_path / "room.md"
+    doc.write_text(ROOM)
+    tree = upload(str(doc), cache_dir=tmp_path / "trees", enrich=False)
+    tree_file = tree.root.metadata["cache"]
+    legacy = tmp_path / "sessions" / "abc.calibration.v2.json"
+    legacy.parent.mkdir()
+    cal = calibrate(tree, n=20, seed=3)
+    cal.save(str(legacy))
+    assert load_calibration(tree_file) is None
+    assert load_calibration(tree_file, legacy=[legacy]).to_dict() == cal.to_dict()
+    assert calibration_path_for(tree_file).exists() and legacy.exists()        # copied, old file left alone
+    calibration_path_for(tree_file).write_text("{not json")                     # damaged: falls back again
+    assert load_calibration(tree_file, legacy=[legacy]).to_dict() == cal.to_dict()
+
+
+def test_session_reuses_the_calibration_next_to_the_tree(tmp_path, monkeypatch):
+    from gnn_pruner.certify import canaries, service
+    import gnn_pruner.upload as up
+    doc = tmp_path / "room.md"
+    doc.write_text(ROOM)
+    monkeypatch.setattr(service, "SESSIONS", tmp_path / "sessions")
+    monkeypatch.setattr(service, "LOG", tmp_path / "log.jsonl")
+    monkeypatch.setattr(up, "DEFAULT_CACHE", tmp_path / "trees")
+    first = service.Session(str(doc), provider=CertifyingModel("12 months"), enrich=False, canaries=20,
+                            progress=None, log=False)
+    assert up.calibration_path(str(doc)).exists() and not (tmp_path / "sessions").exists()
+
+    def no_recalibration(*a, **k):
+        raise AssertionError("the cached calibration should have been used")
+
+    monkeypatch.setattr(canaries, "calibrate", no_recalibration)
+    again = service.Session(str(doc), provider=CertifyingModel("12 months"), enrich=False, canaries=20,
+                            progress=None, log=False)
+    assert again.calibration.to_dict() == first.calibration.to_dict()
+    # an old data/sessions copy is used when nothing sits next to the tree
+    legacy = tmp_path / "sessions" / f"{service._file_hash(str(doc))}.calibration.v2.json"
+    legacy.parent.mkdir()
+    up.calibration_path(str(doc)).rename(legacy)
+    third = service.Session(str(doc), provider=CertifyingModel("12 months"), enrich=False, canaries=20,
+                            progress=None, log=False)
+    assert third.calibration.to_dict() == first.calibration.to_dict() and up.calibration_path(str(doc)).exists()
+
+
+def test_scoped_references_stay_in_the_contract_or_its_amendment():
+    from gnn_pruner.certify.closure import Expander
+    tree = room()
+    graph = build_qualifier_graph(tree)
+    reverse = ReverseIndex(tree, graph)
+    msa_cap = next(p for p in tree.passages() if "Master Services" in " / ".join(tree.path(p.id)) and "12" in " / ".join(tree.path(p.id)))
+    supply = next(p for p in tree.passages() if "Supply Agreement" in " / ".join(tree.path(p.id)))
+    amendment = next(p for p in tree.passages() if "Amendment No. 2" in " / ".join(tree.path(p.id)))
+    tree.node(msa_cap.id).links["refers_to"] = [supply.id, amendment.id]     # one wrong, one legitimate
+    loose = Expander(tree, graph, reverse)
+    scoped = Expander(tree, graph, reverse, scoped_references=True)
+    assert {i.passage for i in loose.forward(msa_cap.id)} >= {supply.id, amendment.id}
+    kept = {i.passage for i in scoped.forward(msa_cap.id)}
+    assert supply.id not in kept and amendment.id in kept

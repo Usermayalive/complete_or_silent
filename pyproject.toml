@@ -15,6 +15,7 @@ docx = ["python-docx>=1.1"]
 embeddings = ["sentence-transformers>=2.6"]
 vector = ["faiss-cpu>=1.8"]
 llm = ["anthropic>=1", "openai>=1"]
+app = ["streamlit>=1.40", "scipy>=1.11", "openai>=1", "pymupdf>=1.24,<2", "python-docx>=1.1"]
 dev = ["pytest>=8", "pymupdf>=1.24,<2", "python-docx>=1.1"]
 
 [tool.pytest.ini_options]

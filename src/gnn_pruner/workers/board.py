@@ -167,15 +167,28 @@ class Board:
         self.accepted.extend(added)
         return len(added)
 
-    def add_definitions(self) -> int:
-        """Definitions used by accepted passages join the pack (dependency rule, Phase 6)."""
+    def add_definitions(self, only_used: bool = False, keep: Optional[set] = None) -> int:
+        """Definitions used by accepted passages join the pack (dependency rule, Phase 6).
+
+        ``only_used``: a definition joins only if its term appears in the quoted sentences
+        themselves (not just somewhere in the passage), and, when ``keep`` is given, only if
+        it defines a kept term (``QualifierGraph.term_passages``: party names and other
+        terms used everywhere are dropped). Off by default so benchmark runs stay comparable."""
+        import re
+
         added = 0
         have = {f.passage for f in self.accepted}
         for f in list(self.accepted):
+            quoted = self.quote(f).lower() if only_used else ""
             for target in self.tree.node(f.passage).links.get("uses_definition", []):
                 node = self.tree.nodes.get(target)
                 if node is None or node.kind != "passage" or target in have:
                     continue
+                if only_used:
+                    if keep is not None and target not in keep:
+                        continue
+                    if not any(re.search(rf"\b{re.escape(t.lower())}\b", quoted) for t in node.defined_terms):
+                        continue
                 self.accepted.append(Finding(target, [s for s, _ in node.sentences], self._chapter_of(target) or "",
                                              "board", "definition of a term used", role="definition"))
                 have.add(target)

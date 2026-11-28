@@ -77,6 +77,18 @@ def test_routing_a_named_book_opens_all_its_chapters():
     assert r.chapters == beta.children and "hare" in r.content
 
 
+
+def test_routing_a_contract_named_without_its_date():
+    room_ = build_tree(DocumentGraph.from_text(
+        "# Room\n\n## Supply Agreement of ACME,INC (2019-01-02)\n\nACME supplies widgets.\n\n"
+        "## Supply Agreement of ACME,INC (2021-03-04)\n\nACME supplies gears.\n\n"
+        "## Lease of BETA,INC (2020-06-26)\n\nBETA leases a barn.\n\n## License of GAMMA\n\nGAMMA licenses code.\n"))
+    title = lambda r: [room_.node(c).title for c in r.chapters]
+    assert title(route(room_, "How long is the Lease of BETA,INC?")) == ["Lease of BETA,INC (2020-06-26)"]
+    dated = route(room_, "What does the Supply Agreement of ACME,INC (2021-03-04) supply?")
+    assert title(dated) == ["Supply Agreement of ACME,INC (2021-03-04)"]       # the date picks one
+    assert len(route(room_, "What does the Supply Agreement of ACME,INC supply?").chapters) == 2
+
 # -------------------------------------------------------------------- board
 
 def test_board_checks_ids_quotes_exactly_merges_and_adds_definitions():
@@ -95,6 +107,21 @@ def test_board_checks_ids_quotes_exactly_merges_and_adds_definitions():
     assert pack.items[0].text == "This lease is governed by the laws of Texas. The Widgets are stored on site."
     assert pack.items[0].section_path.startswith("Lease of BETA") and board.status == "found"
 
+
+
+def test_used_definitions_only_needs_the_term_in_the_quoted_sentences():
+    tree = room()
+    texas = next(p for p in tree.passages() if "Texas" in p.text)
+    s_law, s_stored = [s for s, _ in texas.sentences]
+    only_law = Board(tree, "Which law governs the lease?")
+    only_law.submit("w1", [{"sentence_ids": [s_law], "why": "law"}])
+    assert only_law.add_definitions(only_used=True) == 0                  # "Widgets" is not in the quote
+    both = Board(tree, "Where are the widgets stored?")
+    both.submit("w1", [{"sentence_ids": [s_stored], "why": "storage"}])
+    assert both.add_definitions(only_used=True) == 1
+    keep_none = Board(tree, "Where are the widgets stored?")
+    keep_none.submit("w1", [{"sentence_ids": [s_stored], "why": "storage"}])
+    assert keep_none.add_definitions(only_used=True, keep=set()) == 0     # not a kept term
 
 # ------------------------------------------------------------ workers + ask
 

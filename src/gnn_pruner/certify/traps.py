@@ -30,12 +30,23 @@ on, besides the base), ``superseded`` (sentences a correct answer must mark as r
 base clause has a look-alike with other values in another contract.
 
 Text is templated with several wordings per kind (mutated real clauses: later).
+
+**Extra 100-page rooms (T8).** One 100-page room holds only ~60 traps at a realistic
+density, so more 100-page questions come from more rooms, not denser ones:
+
+    python -m gnn_pruner.certify.traps rooms --name traps2 --library eval/traps2/clause_templates.json --rooms 5
+
+writes ``traps2_S2`` ... ``traps2_S6`` (disjoint contracts, none from the S room or from
+the clause templates' sources). ``python -m gnn_pruner.certify.traps check --name traps2``
+validates every built room against its questions (``check``). Existing rooms are not
+touched: ``build`` with its old arguments writes the same bytes as before.
 """
 
 from __future__ import annotations
 
 import argparse
 import copy
+import dataclasses
 import json
 import random
 import re
@@ -402,19 +413,37 @@ def render(units: List[Unit], tier: str) -> str:
 
 
 def build(seed: int = 7, counts: Dict[str, int] = DEFAULT_COUNTS, units: Optional[List[Unit]] = None,
-          write: bool = True, name: str = "traps", library: Optional[Dict] = None
+          write: bool = True, name: str = "traps", library: Optional[Dict] = None, room: Optional[str] = None,
+          tiers: Optional[Tuple[str, ...]] = None, out_dir: Optional[Path] = None, eval_dir: Optional[Path] = None
           ) -> Tuple[Dict, Dict[str, str], Dict[str, List[Dict]]]:
     """Returns (report, {tier: text}, {tier: rows}). ``name``: the family written
-    (``traps`` = v1, templated; ``traps2`` = real-clause templates from ``clauselib``)."""
+    (``traps`` = v1, templated; ``traps2`` = real-clause templates from ``clauselib``).
+
+    Options added for the extra 100-page rooms (T8); left at their defaults, the output is
+    byte-identical to before:
+    - ``room``: the label written in place of the tier (``S2`` -> ``traps2_S2.md``); question
+      ids and the ``room`` tag carry it too. Only one tier may be rendered with a label.
+    - ``tiers``: render and write only these tiers. Every tier in ``counts`` is still planted,
+      so the random draws, and the chosen tiers' bytes, do not change (``S,M`` skips the
+      26 MB L room).
+    - ``out_dir`` / ``eval_dir``: write somewhere else (to check a rebuild byte for byte).
+    """
     units = copy.deepcopy(units) if units is not None else load_contracts(seed)
     rng = random.Random(seed + 11)
     cases = plant_traps(units, rng, counts, texts_from_library(library), room_wide=name != "traps")
     for c in cases:
         c["tags"]["family"] = name
     report, texts, rows_by_tier = {}, {}, {}
+    rendered = [t for t in TIERS if counts.get(t) and (tiers is None or t in tiers)]
+    if room is not None and len(rendered) != 1:
+        raise ValueError(f"room {room!r} needs exactly one tier to render, not {rendered}")
+    out_dir, eval_dir = Path(out_dir) if out_dir else OUT, Path(eval_dir) if eval_dir else EVAL
     for tier in TIERS:
         if not counts.get(tier):
             continue
+        if tiers is not None and tier not in tiers:
+            continue
+        label = room or tier
         text = render(units, tier)
         texts[tier] = text
         rows = []
@@ -424,8 +453,11 @@ def build(seed: int = 7, counts: Dict[str, int] = DEFAULT_COUNTS, units: Optiona
             if c["tags"]["kind"] == "room_existence" and c["tags"]["unit_tier"] != tier:
                 continue     # a room-wide question belongs to the room it was asked about
             row = json.loads(json.dumps(c))
-            row["document"] = str(Path("..") / ".." / "data" / "longbench" / f"{name}_{tier}.md")
+            row["document"] = str(Path("..") / ".." / "data" / "longbench" / f"{name}_{label}.md")
             row["tags"]["doc_tier"] = tier
+            if room is not None:          # extra rooms: ids unique across rooms, and the room named
+                row["id"] = row["id"].replace(f"-{tier}-", f"-{room}-", 1)
+                row["tags"]["room"] = room
             # positions inside the case's own documents (the same precedence or existence
             # sentence can occur in several contracts; the first hit in the room is not it)
             unit = row["tags"].get("unit")
@@ -442,31 +474,209 @@ def build(seed: int = 7, counts: Dict[str, int] = DEFAULT_COUNTS, units: Optiona
         kinds: Dict[str, int] = {}
         for r in rows:
             kinds[r["tags"]["kind"]] = kinds.get(r["tags"]["kind"], 0) + 1
-        report[f"{name}_{tier}"] = {"units": sum(1 for u in units if TIERS.index(u.tier) <= TIERS.index(tier)),
-                                   "chars": len(text), "pages": round(len(text) / PAGE_CHARS), "questions": len(rows),
-                                   "kinds": kinds}
+        report[f"{name}_{label}"] = {"units": sum(1 for u in units if TIERS.index(u.tier) <= TIERS.index(tier)),
+                                    "chars": len(text), "pages": round(len(text) / PAGE_CHARS), "questions": len(rows),
+                                    "kinds": kinds}
         if write:
-            OUT.mkdir(parents=True, exist_ok=True)
-            EVAL.mkdir(parents=True, exist_ok=True)
-            (OUT / f"{name}_{tier}.md").write_text(text, encoding="utf-8")
-            (EVAL / f"{name}_{tier}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+            out_dir.mkdir(parents=True, exist_ok=True)
+            eval_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / f"{name}_{label}.md").write_text(text, encoding="utf-8")
+            (eval_dir / f"{name}_{label}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
     return report, texts, rows_by_tier
+
+
+# ------------------------------------------------------------ T8: extra 100-page rooms
+#
+# One 100-page room holds only ~60 traps at a realistic density (at most 12 per contract,
+# and ~5 contracts fill 100 pages). To reach 300+ trap questions at the 100-page size we
+# build several independent rooms, traps2_S2, traps2_S3, ..., each from its own contracts.
+
+EXTRA_ROOM_DRAW = 101            # seed offset of the shuffle that deals contracts into the extra rooms
+EXTRA_ROOM_PAGES = (100, 140)    # a room closes once it holds 100 pages of contract text; a contract that
+                                 # would push it past 140 pages waits for a later room
+EXTRA_ROOM_SEED = 1000           # room k plants with seed + 1000 * k (independent draws per room)
+
+
+def extra_room_units(seed: int = 7, rooms: Optional[int] = None, units: Optional[List[Unit]] = None,
+                     pages: Tuple[int, int] = EXTRA_ROOM_PAGES) -> List[List[Unit]]:
+    """Contracts for the extra 100-page rooms: disjoint groups, each ~100-140 pages.
+
+    Drawn from the long benchmark's 1,000-page tier minus its 100-page room (``tier == "M"``
+    with this seed), shuffled with their own seed and dealt in order. So an extra room never
+    shares a contract with the original S room or with another extra room, and never holds a
+    tier-L contract (the clause templates were rewritten from tier-L contracts, so no room
+    has a template's source). Contracts are copied with ``tier = "S"``; ``units`` is not
+    changed. Room k's contracts do not depend on how many rooms are asked for."""
+    units = units if units is not None else load_contracts(seed)
+    left = [u for u in units if u.tier == "M"]
+    random.Random(seed + EXTRA_ROOM_DRAW).shuffle(left)
+    lo, hi = (p * PAGE_CHARS for p in pages)
+    out: List[List[Unit]] = []
+    while rooms is None or len(out) < rooms:
+        room, total = [], 0
+        for u in list(left):
+            if total + u.chars > hi:
+                continue
+            room.append(u)
+            left.remove(u)
+            total += u.chars
+            if total >= lo:
+                break
+        if total < lo:            # the rest cannot fill another room
+            break
+        out.append([dataclasses.replace(u, tier="S") for u in room])
+    return out
+
+
+def build_rooms(seed: int = 7, rooms: int = 5, name: str = "traps2", library: Optional[Dict] = None,
+                per_room: int = 300, first: int = 2, write: bool = True, out_dir: Optional[Path] = None,
+                eval_dir: Optional[Path] = None, units: Optional[List[Unit]] = None,
+                pages: Tuple[int, int] = EXTRA_ROOM_PAGES) -> Tuple[Dict, Dict[str, str], Dict[str, List[Dict]]]:
+    """Build ``rooms`` extra 100-page rooms labelled S{first}, S{first+1}, ... (the original
+    room is S). Each is planted exactly like the S tier of ``build`` (same density cap,
+    room-wide questions, "no" questions), with its own seed. Existing rooms are not touched."""
+    report, texts, rows = {}, {}, {}
+    groups = extra_room_units(seed, rooms, units, pages)
+    if len(groups) < rooms:
+        raise RuntimeError(f"only {len(groups)} extra rooms fit in the contracts available, not {rooms}")
+    for k, group in enumerate(groups, start=first):
+        label = f"S{k}"
+        r, t, rw = build(seed + EXTRA_ROOM_SEED * k, {"S": per_room}, units=group, write=write, name=name,
+                         library=library, room=label, out_dir=out_dir, eval_dir=eval_dir)
+        r[f"{name}_{label}"]["contracts"] = len(group)
+        report.update(r)
+        texts[label], rows[label] = t["S"], rw["S"]
+    return report, texts, rows
+
+
+def _documents(text: str) -> Dict[str, str]:
+    """title -> body (without its "## title" line) of every document of a rendered room;
+    documents sharing a title are joined."""
+    out: Dict[str, str] = {}
+    parts = re.split(r"(?m)^## (.+)$", text)
+    for title, body in zip(parts[1::2], parts[2::2]):
+        out[title] = out.get(title, "") + body
+    return out
+
+
+def _own(docs: Dict[str, str], title: str) -> str:
+    """A contract with its amendments and side letters."""
+    return "".join(b for t, b in docs.items()
+                   if t == title or re.fullmatch(r"(?:Amendment No\. \d+|Side Letter) to the " + re.escape(title), t))
+
+
+def check(text: str, rows: List[Dict]) -> List[str]:
+    """Validate a built trap room against its questions; returns the problems found (empty
+    when the room is sound). Reads the rendered text only, so it re-checks what ``build``
+    meant to write:
+    - question ids are unique; every gold, required and superseded sentence is in the room,
+      and required / superseded sentences are part of the gold
+    - each liability trap's base clause sits under its own "### N. Limitation of Liability"
+      heading in the named contract; no contract has two sections with one planted number
+    - every trap except "no" questions has its gold located inside its own documents
+      (``distance_pages`` present)
+    - a "no" question's clause words occur nowhere in the contract, its amendments or side
+      letters; a "yes" question's clause is in the contract
+    - room-wide: the escrow gold lists exactly the contracts containing "escrow"; an absent
+      clause type occurs in no document of the room
+    """
+    problems: List[str] = []
+    docs = _documents(text)
+    seen: set = set()
+    patterns = {cat: pat for cat, _, pat in ABSENT_TYPES}
+    for d_title, body in docs.items():
+        numbers = re.findall(r"(?m)^### (\d+)\. Limitation of Liability$", body)
+        if len(numbers) != len(set(numbers)):
+            problems.append(f"{d_title}: a planted section number is used twice")
+    for r in rows:
+        rid, tags = r["id"], r["tags"]
+        kind = tags["kind"]
+        if rid in seen:
+            problems.append(f"{rid}: duplicate id")
+        seen.add(rid)
+        for g in r["gold_evidence"]:
+            if g not in text:
+                problems.append(f"{rid}: gold sentence not in the room")
+        for g in tags.get("required", []) + tags.get("superseded", []):
+            if g not in r["gold_evidence"]:
+                problems.append(f"{rid}: required / superseded sentence not in the gold")
+        if kind == "room_existence":
+            contracts = {t: b for t, b in docs.items() if not re.match(r"(?:Amendment No\. \d+|Side Letter) to the ", t)}
+            if tags.get("clause") == "escrow":
+                holders = {t for t, b in contracts.items() if _ESCROW.search(b)}
+                missing = holders - set(tags["expected_units"])
+                if missing:
+                    problems.append(f"{rid}: escrow gold misses {sorted(missing)}")
+                extra = {t for t in tags["expected_units"] if t in docs} - holders
+                if extra:             # "exactly": a gold contract without escrow is a wrong gold
+                    problems.append(f"{rid}: escrow gold names {sorted(extra)}, which hold no escrow clause")
+                if any(t not in docs for t in tags["expected_units"]):
+                    problems.append(f"{rid}: escrow gold names a document not in the room")
+            else:
+                pat = next(p for _, c, p in ABSENT_TYPES if c == tags["clause"])
+                if any(re.search(pat, b, re.I) for b in docs.values()):
+                    problems.append(f"{rid}: the 'absent' clause type occurs in the room")
+            continue
+        unit = tags.get("unit")
+        if unit not in docs:
+            problems.append(f"{rid}: contract {unit!r} not in the room")
+            continue
+        own = _own(docs, unit)
+        if kind == "existence":
+            if r["answerable"]:
+                if not r["gold_evidence"] or r["gold_evidence"][0] not in own:
+                    problems.append(f"{rid}: the 'yes' clause is not in its contract")
+            elif re.search(patterns[tags["absent_category"]], own, re.I):
+                problems.append(f"{rid}: the 'no' clause type occurs in its contract")
+            continue
+        block = f"### {tags['section']}. Limitation of Liability\n\n{r['gold_evidence'][0]}"
+        if block not in docs[unit]:
+            problems.append(f"{rid}: base clause not under Section {tags['section']} of its contract")
+        if "distance_pages" not in tags:
+            problems.append(f"{rid}: gold not found inside its own documents")
+    return problems
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["build"])
+    parser.add_argument("command", choices=["build", "rooms", "check"],
+                        help="build: the S/M/L rooms; rooms: extra 100-page rooms S2, S3, ...; check: validate rooms")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--counts", default="S=60,M=300,L=300")
     parser.add_argument("--name", default="traps", help="family name: traps (v1, templated) or traps2")
     parser.add_argument("--library", help="clause templates (clauselib); omit for the built-in wording")
+    parser.add_argument("--only", help="build: render and write only these tiers, e.g. S,M (all are still planted)")
+    parser.add_argument("--out", help="directory for the rooms (default data/longbench)")
+    parser.add_argument("--eval-out", help="directory for the questions (default eval/long)")
+    parser.add_argument("--rooms", type=int, default=5, help="rooms: how many extra 100-page rooms")
+    parser.add_argument("--labels", help="check: room labels, e.g. S,S2,S3 (default: every room of the family)")
     args = parser.parse_args()
+    if args.command == "check":
+        labels = args.labels.split(",") if args.labels else sorted(
+            p.stem[len(args.name) + 1:] for p in EVAL.glob(f"{args.name}_*.jsonl"))
+        bad = 0
+        for label in labels:
+            rows = [json.loads(l) for l in (EVAL / f"{args.name}_{label}.jsonl").read_text().splitlines() if l.strip()]
+            problems = check((OUT / f"{args.name}_{label}.md").read_text(encoding="utf-8"), rows)
+            bad += len(problems)
+            print(f"{args.name}_{label}: {len(rows)} questions, {len(problems)} problems")
+            for p in problems[:20]:
+                print("  " + p)
+        raise SystemExit(1 if bad else 0)
     counts = {k: int(v) for k, v in (kv.split("=") for kv in args.counts.split(","))}
     library = None
     if args.library:
         with open(args.library) as f:
             library = json.load(f)
-    report, _, _ = build(args.seed, counts, name=args.name, library=library)
+    out_dir = Path(args.out) if args.out else None
+    eval_dir = Path(args.eval_out) if args.eval_out else None
+    if args.command == "rooms":
+        report, _, _ = build_rooms(args.seed, args.rooms, name=args.name, library=library,
+                                   out_dir=out_dir, eval_dir=eval_dir)
+    else:
+        tiers = tuple(args.only.split(",")) if args.only else None
+        report, _, _ = build(args.seed, counts, name=args.name, library=library, tiers=tiers,
+                             out_dir=out_dir, eval_dir=eval_dir)
     print(json.dumps(report, indent=2))
 
 

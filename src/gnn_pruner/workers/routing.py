@@ -33,6 +33,7 @@ from ..textutil import stem
 _WORD = re.compile(r"[a-z0-9]+")
 STOP = set("a an the of to in on for and or is are was were be by with that this it its as at from what who "
            "whom which how why when where did does do under any".split())
+_DATE = re.compile(r"\s*\(\d{4}-\d{2}-\d{2}\)\s*$")
 COMMON_SHARE = 0.2      # a title word in more than this share of titles is not distinctive
 
 
@@ -71,9 +72,15 @@ def route(tree, question: str) -> Route:
     clean = lambda t: re.sub(r"\s*\(\d+/\d+\)$", "", re.sub(r"^(book|part|volume)\s*:\s*", "", t, flags=re.I))
     title_words = {nid: words(clean(t)) for nid, t in units.items()}
     distinctive = _distinctive(title_words)
-    hits = [nid for nid, need in distinctive.items() if need and need <= q]
-    # Prefer the most specific match: a hit whose distinctive words contain another hit's.
+    # A trailing date "(2020-06-26)" is optional: people name a contract without its date.
+    undated = _distinctive({nid: words(_DATE.sub("", clean(t))) for nid, t in units.items()})
+    full = [nid for nid, need in distinctive.items() if need and need <= q]
+    hits = full + [nid for nid, need in undated.items()
+                   if nid not in full and need and need <= q and _DATE.search(clean(units[nid]))]
+    # Prefer the most specific match: a hit whose distinctive words contain another hit's,
+    # and a unit named with its date over a same-named unit matched without one.
     hits = [h for h in hits if not any(h != o and distinctive[h] < distinctive[o] for o in hits)]
+    hits = [h for h in hits if h in full or not any(o in full and undated[o] == undated[h] for o in hits)]
     r = Route()
     for nid in hits:
         node = tree.node(nid)

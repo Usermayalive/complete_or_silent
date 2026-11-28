@@ -213,6 +213,7 @@ class QualifierGraph:
     unit_of: Dict[str, str]           # chapter id -> unit id
     units: Dict[str, List[str]]
     term_passages: Set[str] = field(default_factory=set)   # passages defining a kept (non-generic) term
+    amends: Dict[str, str] = field(default_factory=dict)    # amendment unit id -> the contract unit it amends
 
     def by_kind(self, kind: str) -> List[QualifierLink]:
         return [l for l in self.links if l.kind == kind]
@@ -316,7 +317,8 @@ def build_qualifier_graph(tree: DocTree) -> QualifierGraph:
                         links.append(QualifierLink(sid, passage.id, unit, kind, cue, ttype, label,
                                                    list(ids), bool(ids)))
     term_passages = {pid for idx in indexes.values() for pid in idx.terms.values()}
-    return QualifierGraph(_dedupe(links), unit_of, unit_map, term_passages)
+    amends = {u: idx.amends.unit for u, idx in indexes.items() if idx.amends is not None}
+    return QualifierGraph(_dedupe(links), unit_of, unit_map, term_passages, amends)
 
 
 def _named_contract(unit: str, words: set, others: Dict[str, Tuple[set, "_UnitIndex"]]) -> Optional["_UnitIndex"]:

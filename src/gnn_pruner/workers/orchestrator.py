@@ -102,7 +102,8 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
         index: Optional[SentenceIndex] = None, gate: Optional[Gate] = None, use_gate: bool = True,
         use_toc: bool = True, widen: bool = True, max_calls: int = 40, max_steps: int = 4, parallel: int = 4,
         follow_hops: int = 2, calibration=None, alpha: float = DEFAULT_ALPHA, certify: bool = False,
-        qualifier_graph=None, reverse_index=None) -> WorkerResult:
+        qualifier_graph=None, reverse_index=None, used_definitions_only: bool = False,
+        stay_in_named: bool = False, scoped_references: bool = False) -> WorkerResult:
     """``calibration``: this document's canary calibration (certify.canaries). When given,
     the gate opens the calibrated number of chapters for ``alpha`` instead of the scope's
     fixed k, and the result records the level actually reached (``certified``).
@@ -110,7 +111,14 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
     links, reverse index, sweep judged by the qualifier worker), ordered by precedence,
     verified sentence by sentence, and given a closure certificate; "not found" is given an
     absence certificate from the calibration. ``qualifier_graph`` / ``reverse_index`` may be
-    passed precomputed (``certify.build_qualifier_graph``, ``certify.ReverseIndex``)."""
+    passed precomputed (``certify.build_qualifier_graph``, ``certify.ReverseIndex``).
+    ``used_definitions_only``: definitions join the pack only when their term is in the quoted
+    sentences and is not a party name or other everywhere-term (the deployed setting).
+    ``stay_in_named``: when the question names a unit (a contract), never widen to other
+    units; "not found" then rests on the named unit having been read whole (deployed setting:
+    a clause from another contract cannot answer a question about this one).
+    ``scoped_references``: closure follows cited sections and terms only inside the answer's
+    own contract (or the contract an amendment amends): deployed setting."""
     started = time.perf_counter()
     index = index or SentenceIndex(tree)
     r = route(tree, question)
@@ -145,6 +153,8 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
                 plan.opened_by.setdefault(c, []).append("threshold")
         result.plan = plan
         rounds = plan.rounds if widen else plan.rounds[:1]
+        if stay_in_named and named:
+            rounds = rounds[:1]
 
     search_terms = {"now": terms}
 
@@ -179,6 +189,8 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
             # step and did not stop on the budget or an error
             result.opened.extend(r.chapter for r in reports if r.steps and not r.error)
             batch = [c for c in board.follow if c not in done]
+            if stay_in_named and r.chapters:      # references followed only inside the named unit
+                batch = [c for c in batch if c in r.chapters]
 
     def worth_opening(batch: List[str], query: List[str]) -> List[str]:
         best = index.best_per_chapter(query)
@@ -197,6 +209,7 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
         run_round(batch)
         result.rounds_run += 1
     if (use_gate and widen and gate is not None and not chapters and board.status != "found"
+            and not (stay_in_named and r.chapters)
             and board.has_budget() and provider is not None):
         extra, rewritten = gate.widen_by_rewrite(question, provider, done, cfg["k"], board, within)
         extra = worth_opening(extra, rewritten + list(terms)) if extra else extra
@@ -216,7 +229,26 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
                                            scores=index.best_per_chapter(terms))
     if board.status == "found":
         board.add_bridges()
-    board.add_definitions()
+    if used_definitions_only:
+        keep = None
+        if certify:
+            from ..certify import build_qualifier_graph
+
+            qualifier_graph = qualifier_graph or build_qualifier_graph(tree)
+            keep = qualifier_graph.term_passages
+        board.add_definitions(only_used=True, keep=keep)
+    else:
+        board.add_definitions()
+    if scoped_references and certify and board.status == "found":
+        # bridges and definitions only from the answers' own contracts (and their amendments)
+        from ..certify import build_qualifier_graph
+
+        qualifier_graph = qualifier_graph or build_qualifier_graph(tree)
+        g = qualifier_graph
+        own = {g.unit_of.get(f.chapter) for f in board.accepted if f.role == "answer"}
+        own |= {g.amends[u] for u in own if u in g.amends} | {a for a, c in g.amends.items() if c in own}
+        board.accepted = [f for f in board.accepted
+                          if f.role not in ("bridge", "definition") or g.unit_of.get(f.chapter) in own]
 
     if board.status == "found":
         notes = board.notes() if sc == "global" else ""
@@ -229,7 +261,7 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
             reverse_index = reverse_index or ReverseIndex(tree, qualifier_graph)
             seeds = [(f.passage, list(f.sentence_ids)) for f in board.accepted if f.role == "answer"]
             result.closure = expand(tree, qualifier_graph, reverse_index, seeds, provider=provider, board=board,
-                                    index=index)
+                                    index=index, scoped_references=scoped_references)
             apply_to_board(board, result.closure)
             result.ordering = order(tree, result.closure)
             if result.closure.items:

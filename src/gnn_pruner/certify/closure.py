@@ -41,11 +41,11 @@ from .reverse import ReverseIndex
 
 FORWARD_LINKS = {"uses_definition": "definition", "refers_to": "reference"}
 SWEEP_MAX = 12            # candidates per kind and seed (restatements; cues are all offered)
-SWEEP_BATCH = 12          # candidates per qualifier-worker call
-SWEEP_TOTAL = 48          # candidates judged per closure; more are counted as skipped (certificate: uncertified)
+SWEEP_BATCH = 24          # candidates per qualifier-worker call
+SWEEP_TOTAL = 96          # candidates judged per closure; more are counted as skipped (certificate: uncertified)
 CASCADES = {"answer", QUALIFIES, OVERRIDES, AMENDS}   # relations whose own links are followed
-MAX_ROUNDS = 3
-MAX_ITEMS = 24
+MAX_ROUNDS = 4
+MAX_ITEMS = 40
 
 QUALIFIER_SCHEMA = {
     "type": "object",
@@ -131,9 +131,13 @@ def _title_words(tree, passage_id: str) -> List[str]:
 class Expander:
     def __init__(self, tree, graph: QualifierGraph, reverse: ReverseIndex, provider=None, board=None,
                  max_rounds: int = MAX_ROUNDS, max_items: int = MAX_ITEMS, sweep: bool = True, index=None,
-                 use_forward: bool = True, use_reverse: bool = True, use_precedence: bool = True):
+                 use_forward: bool = True, use_reverse: bool = True, use_precedence: bool = True,
+                 scoped_references: bool = False):
         """``use_forward`` / ``use_reverse`` / ``sweep`` / ``use_precedence``: switch a part
-        off (ablations A1-A3, A6)."""
+        off (ablations A1-A3, A6). ``scoped_references``: a forward link (a cited section, a
+        defined term) counts only inside the source's own contract or the contract it amends;
+        "Section 9.3" in one contract must not pull 9.3 of another (deployed setting)."""
+        self.scoped_references = scoped_references
         self.tree, self.graph, self.reverse = tree, graph, reverse
         self.use_forward, self.use_reverse, self.use_precedence = use_forward, use_reverse, use_precedence
         self.provider, self.board = provider, board
@@ -147,6 +151,10 @@ class Expander:
         for link in graph.by_kind(PRECEDENCE):
             self._precedence_by_unit.setdefault(link.unit, []).append(link)
 
+    def _same_contract(self, source: str, target: str) -> bool:
+        a, b = self.unit_of(source), self.unit_of(target)
+        return a == b or self.graph.amends.get(a) == b or self.graph.amends.get(b) == a
+
     def unit_of(self, passage_id: str) -> str:
         return self.graph.unit_of.get(_chapter_of(self.tree, passage_id), "")
 
@@ -159,6 +167,8 @@ class Expander:
                 if node is None or node.kind != "passage":
                     continue
                 if relation == "definition" and target not in self.graph.term_passages:
+                    continue
+                if self.scoped_references and not self._same_contract(passage_id, target):
                     continue
                 out.append(ClosureItem(target, [s for s, _ in node.sentences], relation, "forward", passage_id,
                                        "structural"))
