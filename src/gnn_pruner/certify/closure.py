@@ -132,7 +132,7 @@ class Expander:
     def __init__(self, tree, graph: QualifierGraph, reverse: ReverseIndex, provider=None, board=None,
                  max_rounds: int = MAX_ROUNDS, max_items: int = MAX_ITEMS, sweep: bool = True, index=None,
                  use_forward: bool = True, use_reverse: bool = True, use_precedence: bool = True,
-                 scoped_references: bool = False):
+                 scoped_references: bool = True):
         """``use_forward`` / ``use_reverse`` / ``sweep`` / ``use_precedence``: switch a part
         off (ablations A1-A3, A6). ``scoped_references``: a forward link (a cited section, a
         defined term) counts only inside the source's own contract or the contract it amends;

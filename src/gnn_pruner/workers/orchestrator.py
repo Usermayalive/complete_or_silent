@@ -102,8 +102,8 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
         index: Optional[SentenceIndex] = None, gate: Optional[Gate] = None, use_gate: bool = True,
         use_toc: bool = True, widen: bool = True, max_calls: int = 40, max_steps: int = 4, parallel: int = 4,
         follow_hops: int = 2, calibration=None, alpha: float = DEFAULT_ALPHA, certify: bool = False,
-        qualifier_graph=None, reverse_index=None, used_definitions_only: bool = False,
-        stay_in_named: bool = False, scoped_references: bool = False) -> WorkerResult:
+        qualifier_graph=None, reverse_index=None, used_definitions_only: bool = True,
+        stay_in_named: bool = True, scoped_references: bool = True) -> WorkerResult:
     """``calibration``: this document's canary calibration (certify.canaries). When given,
     the gate opens the calibrated number of chapters for ``alpha`` instead of the scope's
     fixed k, and the result records the level actually reached (``certified``).
@@ -114,9 +114,10 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
     passed precomputed (``certify.build_qualifier_graph``, ``certify.ReverseIndex``).
     ``used_definitions_only``: definitions join the pack only when their term is in the quoted
     sentences and is not a party name or other everywhere-term (the deployed setting).
-    ``stay_in_named``: when the question names a unit (a contract), never widen to other
-    units; "not found" then rests on the named unit having been read whole (deployed setting:
-    a clause from another contract cannot answer a question about this one).
+    ``stay_in_named``: when the question names a unit (a contract), the search never widens
+    to other units: a clause from another contract cannot answer a question about this one,
+    and "not found" rests on the named unit having been read whole. References a worker
+    explicitly follows (a schedule, a rate-card code) are still followed: the text names them.
     ``scoped_references``: closure follows cited sections and terms only inside the answer's
     own contract (or the contract an amendment amends): deployed setting."""
     started = time.perf_counter()
@@ -189,8 +190,6 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
             # step and did not stop on the budget or an error
             result.opened.extend(r.chapter for r in reports if r.steps and not r.error)
             batch = [c for c in board.follow if c not in done]
-            if stay_in_named and r.chapters:      # references followed only inside the named unit
-                batch = [c for c in batch if c in r.chapters]
 
     def worth_opening(batch: List[str], query: List[str]) -> List[str]:
         best = index.best_per_chapter(query)
