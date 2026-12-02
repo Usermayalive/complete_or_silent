@@ -169,6 +169,22 @@ class OpenAIProvider:
                           usage.prompt_tokens if usage else 0, usage.completion_tokens if usage else 0,
                           choice.finish_reason, bool(refusal), cost)
 
+    def transcribe_image(self, prompt: str, png: bytes) -> Completion:
+        """One page image -> plain text (vision input on an OpenAI-compatible endpoint)."""
+        import base64
+
+        url = "data:image/png;base64," + base64.b64encode(png).decode()
+        response = self.client.chat.completions.create(
+            model=self.model, max_completion_tokens=self.max_tokens,
+            messages=[{"role": "user", "content": [{"type": "text", "text": prompt},
+                                                   {"type": "image_url", "image_url": {"url": url}}]}])
+        choice, usage = response.choices[0], response.usage
+        cost = None
+        if self.prices and usage:
+            cost = (usage.prompt_tokens * self.prices[0] + usage.completion_tokens * self.prices[1]) / 1e6
+        return Completion(choice.message.content or "", self.model, usage.prompt_tokens if usage else 0,
+                          usage.completion_tokens if usage else 0, choice.finish_reason, False, cost)
+
 
 class OllamaProvider(OpenAIProvider):
     """A local model served by Ollama (OpenAI-compatible API, JSON-schema output). Cost 0."""
@@ -227,6 +243,13 @@ class GeminiProvider(OpenAIProvider):
         self._pace = threading.Lock()  # parallel workers share the pacing
 
     def complete(self, system: str, user: str, schema: Dict) -> Completion:
+        return self._paced(lambda: OpenAIProvider.complete(self, system, user, schema))
+
+    def transcribe_image(self, prompt: str, png: bytes) -> Completion:
+        return self._paced(lambda: OpenAIProvider.transcribe_image(self, prompt, png))
+
+    def _paced(self, call) -> Completion:
+        """Space calls ``min_interval`` apart; retry rate limits and transient errors."""
         for attempt in range(self.retries + 1):
             with self._pace:
                 wait = self.min_interval - (time.monotonic() - self._last)
@@ -234,7 +257,7 @@ class GeminiProvider(OpenAIProvider):
                     time.sleep(wait)
                 self._last = time.monotonic()
             try:
-                return super().complete(system, user, schema)
+                return call()
             except Exception as exc:  # openai.RateLimitError / transient 5xx
                 status = getattr(exc, "status_code", None)
                 if status == 429 and _daily_quota(exc):

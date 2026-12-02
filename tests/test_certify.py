@@ -727,8 +727,55 @@ def test_scoped_references_stay_in_the_contract_or_its_amendment():
     supply = next(p for p in tree.passages() if "Supply Agreement" in " / ".join(tree.path(p.id)))
     amendment = next(p for p in tree.passages() if "Amendment No. 2" in " / ".join(tree.path(p.id)))
     tree.node(msa_cap.id).links["refers_to"] = [supply.id, amendment.id]     # one wrong, one legitimate
-    loose = Expander(tree, graph, reverse)
+    loose = Expander(tree, graph, reverse, scoped_references=False)
     scoped = Expander(tree, graph, reverse, scoped_references=True)
     assert {i.passage for i in loose.forward(msa_cap.id)} >= {supply.id, amendment.id}
     kept = {i.passage for i in scoped.forward(msa_cap.id)}
     assert supply.id not in kept and amendment.id in kept
+
+
+def test_transcribe_pdf_reads_picture_pages_once_and_caches(tmp_path):
+    import pymupdf
+    from gnn_pruner.answer import Completion
+    from gnn_pruner.ingest.transcribe import image_pages, needs_transcription, transcribe_pdf
+    pdf = tmp_path / "scan.pdf"
+    doc = pymupdf.open()
+    text_page = doc.new_page()
+    text_page.insert_text((72, 72), "Chapter 1 Kinematics. " * 20)
+    pic_page = doc.new_page()
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 400, 500), False)
+    pix.set_rect(pix.irect, (255, 255, 255))
+    pic_page.insert_image(pic_page.rect, pixmap=pix)
+    doc.save(str(pdf))
+    assert image_pages(str(pdf)) == [1] and needs_transcription(str(pdf))
+
+    class Vision:
+        name = "fake:vision"
+        calls = 0
+        def transcribe_image(self, prompt, png):
+            Vision.calls += 1
+            assert png[:4] == b"\x89PNG" and "LaTeX" in prompt
+            return Completion("## VECTORS\n\n1. Find $|\\vec a + \\vec b|$.", "fake")
+    out = transcribe_pdf(str(pdf), Vision(), out=tmp_path / "scan.md")
+    text = out.read_text()
+    assert "Kinematics" in text and "## VECTORS" in text and Vision.calls == 1
+    transcribe_pdf(str(pdf), Vision(), out=tmp_path / "scan.md")
+    assert Vision.calls == 1                                              # cached
+
+
+def test_session_on_a_book_skips_closure_and_says_why(tmp_path, monkeypatch):
+    from gnn_pruner.certify import service
+    import gnn_pruner.upload as up
+    monkeypatch.setattr(service, "SESSIONS", tmp_path / "sessions")
+    monkeypatch.setattr(service, "LOG", tmp_path / "log.jsonl")
+    monkeypatch.setattr(up, "DEFAULT_CACHE", tmp_path / "trees")
+    chapters = "".join(f"## Chapter {i}\n\nThe fox ran {i} miles to the river and slept under an oak.\n\n" for i in range(1, 10))
+    doc = tmp_path / "tales.md"
+    doc.write_text("# Tales of the Fox\n\n" + chapters)
+    s = service.Session(str(doc), provider=CertifyingModel("12 months"), enrich=False, canaries=20, progress=None)
+    assert s.kind == "book"
+    r = s.ask("How many miles did the fox run in Chapter 3?", alpha=0.9)
+    cert = r["certificate"]
+    assert cert["kind"] in ("uncertified", "absence")
+    if cert["kind"] == "uncertified" and not r["abstained"]:
+        assert "not a contract" in cert["reasons"][0]

@@ -51,6 +51,11 @@ with st.spinner("Preparing the document (cached after the first time)…"):
 s = session.summary
 st.sidebar.success(f"{s['file']}: {s['chapters']} chapters, {s['tokens']:,} tokens, "
                    f"{s['qualifier_links']} qualifier links")
+if s.get("transcribed_pages"):
+    st.sidebar.info(f"{s['transcribed_pages']} pages were pictures and were read by the model.")
+if s.get("pages") and s.get("tokens", 0) < 60 * s["pages"]:
+    st.sidebar.warning("Very little text was found for the number of pages. If the PDF is scanned, "
+                       "answers will say the document does not say. Try a text PDF or DOCX.")
 
 if "history" not in st.session_state:
     st.session_state.history = []
@@ -66,7 +71,12 @@ for r in reversed(st.session_state.history):
     with st.chat_message("assistant"):
         st.write(r["answer"])
         label, color = BADGE.get(r["certificate"]["kind"], ("UNCERTIFIED", "orange"))
-        st.markdown(f":{color}[**{label}**] — {r['certificate']['text']}")
+        text = r["certificate"]["text"]
+        for prefix in ("UNCERTIFIED:", "COMPLETE:", "NOT FOUND,"):   # the badge already says it
+            if text.startswith(prefix):
+                text = text[len(prefix):].strip(" ,")
+                break
+        st.markdown(f":{color}[**{label}**] — {text}")
         with st.expander(f"Evidence ({len(r['quotes'])} quotes) · {r['calls']} model calls · {r['seconds']} s"):
             for q in r["quotes"]:
                 where = q["where"] + (f", p. {q['page']}" if q.get("page") else "")

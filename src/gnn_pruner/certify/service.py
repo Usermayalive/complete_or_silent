@@ -55,8 +55,9 @@ def downgrade_without_type_canaries(cert, plan, has_type_canaries: bool):
     if (cert is not None and cert.kind == ABSENCE and not has_type_canaries and plan is not None
             and plan.question_class in ("clause", "existence") and plan.basis != "named"):
         cert.kind, cert.level = UNCERTIFIED, None
-        cert.reasons = ["no type canaries for this document, so the 'not found' guarantee for clause "
-                        "questions is not calibrated (put CUAD v1 at data/longbench/raw/CUADv1.json; see docs/TESTING_GUIDE.md)"]
+        cert.reasons = ["no type canaries for this document, so the 'not found' guarantee for questions about "
+                        "a kind of clause or topic is not calibrated (for contracts: put CUAD v1 at "
+                        "data/longbench/raw/CUADv1.json; see docs/TESTING_GUIDE.md)"]
     return cert
 
 
@@ -73,9 +74,22 @@ class Session:
         self.provider = provider if provider is not None else load_provider(llm)
         say = progress or (lambda *_: None)
         started = time.perf_counter()
+        self.transcribed_pages = 0
+        source = self.path
+        from ..ingest.transcribe import image_pages, needs_transcription, transcribe_pdf
+
+        if needs_transcription(self.path) and hasattr(self.provider, "transcribe_image"):
+            # a scanned / picture PDF: its text layer is nearly empty, so read the pages as images
+            self.transcribed_pages = len(image_pages(self.path))
+            say(f"{self.transcribed_pages} pages are mostly pictures: reading them with the model "
+                f"(one call per page, cached after the first time)…")
+            source = str(transcribe_pdf(self.path, self.provider, progress=say))
         say("reading the document (parse + chapter summaries; cached after the first time)…")
-        self.tree = upload(self.path, provider=self.provider, enrich=enrich)
+        self.tree = upload(source, provider=self.provider, enrich=enrich)
         self.index = SentenceIndex(self.tree)
+        from ..tree import guess_kind
+
+        self.kind = getattr(self.tree, "kind", None) or guess_kind(self.tree)
         say("building the qualifier graph and reverse index…")
         self.graph = build_qualifier_graph(self.tree)
         self.reverse = ReverseIndex(self.tree, self.graph)
@@ -105,17 +119,37 @@ class Session:
         stats = self.tree.stats()
         self.summary = {"file": Path(self.path).name, "chapters": stats.get("chapters"), "pages": stats.get("pages"),
                         "sentences": stats.get("sentences"), "tokens": stats.get("tokens"),
-                        "qualifier_links": len(self.graph.links), "prepare_seconds": self.prepare_seconds}
+                        "qualifier_links": len(self.graph.links), "prepare_seconds": self.prepare_seconds,
+                        "transcribed_pages": self.transcribed_pages, "kind": self.kind}
         say(f"ready: {self.summary}")
+
+    def _certificate_outside_contracts(self, r):
+        """Exceptions, overrides and amendments are a property of legal text. In a book or a
+        question bank every passage stands alone, and the closure sweep only finds false
+        conflicts, so it is not run: a found answer is quoted but not certified complete. A
+        "not found" keeps its calibrated absence certificate (canaries work on any text)."""
+        from .certificate import UNCERTIFIED, Certificate, _read, absence_certificate
+
+        if r.answer.abstained and not any(f.role == "answer" for f in r.board.accepted):
+            failed = [w.chapter for w in r.reports if w.error]
+            return absence_certificate(self.tree, self.calibration, r.reading, r.certified, r.opened,
+                                       budget_reached=r.board.status == "budget_reached", failed=failed)
+        return Certificate(UNCERTIFIED, read=_read(self.tree, r.opened),
+                           reasons=[f"this looks like a {self.kind}, not a contract or regulation: the answer is "
+                                    f"quoted from the text, but completeness (exceptions, overrides, amendments) "
+                                    f"is certified only for legal documents"])
 
     def ask(self, question: str, alpha: float = 0.98, max_calls: int = 60) -> Dict:
         from ..workers import ask
 
         started = time.perf_counter()
-        r = ask(self.tree, question, self.provider, index=self.index, certify=True, calibration=self.calibration,
+        legal = self.kind == "contract"
+        r = ask(self.tree, question, self.provider, index=self.index, certify=legal, calibration=self.calibration,
                 alpha=alpha, qualifier_graph=self.graph, reverse_index=self.reverse, max_calls=max_calls,
                 used_definitions_only=True, stay_in_named=True,
                 scoped_references=True)
+        if not legal:
+            r.certificate = self._certificate_outside_contracts(r)
         cert = downgrade_without_type_canaries(r.certificate, r.reading, self.has_type_canaries)
         pack = r.pack
         quotes = [{"label": i.label, "role": i.role, "where": i.section_path, "page": i.page, "text": i.text}

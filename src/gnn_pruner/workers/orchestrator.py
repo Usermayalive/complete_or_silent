@@ -152,6 +152,19 @@ def ask(tree, question: str, provider, answer_provider=None, chapters: Optional[
             plan.rounds = [above_threshold(index.best_per_chapter(terms), reading.threshold, gate.chapters)]
             for c in plan.rounds[0]:
                 plan.opened_by.setdefault(c, []).append("threshold")
+        if reading.basis in ("unit", "room") and reading.k:
+            # The calibrated budget is the top k of the canaries' ranking: chapters matching the
+            # words first, then the rest. A gate that opens only matching chapters never reaches
+            # k when few chapters match, and no certificate is possible: top round 1 up to k.
+            allowed = [c for c in gate.chapters if within is None or c in within]
+            ranked = [c for c in gate.lexical(terms) if c in allowed]
+            ranked += [c for c in allowed if c not in set(ranked)]
+            first = list(plan.rounds[0]) if plan.rounds else []
+            missing = [c for c in ranked[:reading.k] if c not in first]
+            if missing:
+                for c in missing:
+                    plan.opened_by.setdefault(c, []).append("calibrated")
+                plan.rounds = [first + missing] + [[c for c in r if c not in missing] for r in plan.rounds[1:]]
         result.plan = plan
         rounds = plan.rounds if widen else plan.rounds[:1]
         if stay_in_named and named:
