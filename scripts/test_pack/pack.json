@@ -1,0 +1,442 @@
+[
+ {
+  "q": "Q01",
+  "id": "trap-far_exception-S-0",
+  "kind": "far_exception",
+  "question": "What is the maximum liability of Oduya Evergreenmark GmbH under the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26)?",
+  "answer": "200,000 USD, except 500,000 USD for breaches of confidentiality or data protection",
+  "gold": [
+   "Oduya Evergreenmark GmbH\u2019s total liability for all claims arising out of or related to this Agreement shall not exceed the 200,000 USD.",
+   "Notwithstanding Section 41, the total aggregate liability of Oduya Evergreenmark GmbH for any breach of its confidentiality or data protection obligations shall not exceed 500,000 USD."
+  ],
+  "pages": [
+   18,
+   48
+  ],
+  "superseded": [],
+  "required": [
+   "Notwithstanding Section 41, the total aggregate liability of Oduya Evergreenmark GmbH for any breach of its confidentiality or data protection obligations shall not exceed 500,000 USD."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q02",
+  "id": "trap-far_exception-S-5",
+  "kind": "far_exception",
+  "question": "What is the maximum liability of Bellweather Northgatepoint Logistics under the Content License Agreement of WebmdHealthCorp?",
+  "answer": "750,000 USD, except 50,000 USD for breaches of confidentiality or data protection",
+  "gold": [
+   "THE TOTAL AGGREGATE LIABILITY OF Bellweather Northgatepoint Logistics FOR ANY AND ALL CLAIMS ARISING OUT OF OR RELATING TO THIS AGREEMENT, REGARDLESS OF THE FORM OF ACTION, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED 750,000 USD.",
+   "This side letter supplements the Content License Agreement of WebmdHealthCorp. Notwithstanding Section 43 of the Content License Agreement of WebmdHealthCorp, the liability of Bellweather Northgatepoint Logistics for breaches of its confidentiality obligations shall not exceed 50,000 USD."
+  ],
+  "pages": [
+   58,
+   95
+  ],
+  "superseded": [],
+  "required": [
+   "This side letter supplements the Content License Agreement of WebmdHealthCorp. Notwithstanding Section 43 of the Content License Agreement of WebmdHealthCorp, the liability of Bellweather Northgatepoint Logistics for breaches of its confidentiality obligations shall not exceed 50,000 USD."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q03",
+  "id": "trap-far_exception-S-15",
+  "kind": "far_exception",
+  "question": "What is the maximum liability of Sorensen Granitegate Ltd under the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19)?",
+  "answer": "100,000 USD, except 150,000 USD for breaches of confidentiality or data protection",
+  "gold": [
+   "Each party agrees that the total liability of Sorensen Granitegate Ltd under this Agreement shall not exceed 100,000 USD in the aggregate.",
+   "Notwithstanding Section 47, the liability of Sorensen Granitegate Ltd for any breach of its confidentiality or data protection obligations shall not exceed 150,000 USD in the aggregate."
+  ],
+  "pages": [
+   71,
+   91
+  ],
+  "superseded": [],
+  "required": [
+   "Notwithstanding Section 47, the liability of Sorensen Granitegate Ltd for any breach of its confidentiality or data protection obligations shall not exceed 150,000 USD in the aggregate."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q04",
+  "id": "trap-far_exception-S-30",
+  "kind": "far_exception",
+  "question": "What is the maximum liability of Okafor Ironbridgegate Partners under the Wireless Content License Agreement Number 12965 of GluMobileInc #2?",
+  "answer": "750,000 USD, except 400,000 USD for breaches of confidentiality or data protection",
+  "gold": [
+   "Okafor Ironbridgegate Partners\u2019s total liability for all claims arising out of or related to this Agreement shall not exceed the 750,000 USD.",
+   "Notwithstanding Section 50, the aggregate liability of Okafor Ironbridgegate Partners for any breaches of its confidentiality or data protection obligations under this Agreement shall not exceed 400,000 USD."
+  ],
+  "pages": [
+   63,
+   67
+  ],
+  "superseded": [],
+  "required": [
+   "Notwithstanding Section 50, the aggregate liability of Okafor Ironbridgegate Partners for any breaches of its confidentiality or data protection obligations under this Agreement shall not exceed 400,000 USD."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q05",
+  "id": "trap-override_chain-S-1",
+  "kind": "override_chain",
+  "question": "What is the maximum liability of Lindgren Granitevale Industries under the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26)?",
+  "answer": "250,000 USD",
+  "gold": [
+   "Notwithstanding any other provision herein, Lindgren Granitevale Industries's total aggregate liability under this Agreement, whether in contract, tort, or otherwise, shall in no event exceed 200,000 USD.",
+   "Section 42 of the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26) is hereby deleted and replaced in its entirety with the following: THE TOTAL AGGREGATE LIABILITY OF Lindgren Granitevale Industries FOR ANY AND ALL CLAIMS ARISING OUT OF OR RELATING TO THIS AGREEMENT, REGARDLESS OF THE FORM OF ACTION, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED 500,000 USD.",
+   "Section 42 of the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26), as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: the total liability of Lindgren Granitevale Industries under this Agreement shall not exceed 250,000 USD in the aggregate, regardless of the form of action, whether in contract, tort (including negligence), strict liability, or otherwise, and whether such damages are foreseeable."
+  ],
+  "pages": [
+   14,
+   95,
+   95
+  ],
+  "superseded": [
+   "Notwithstanding any other provision herein, Lindgren Granitevale Industries's total aggregate liability under this Agreement, whether in contract, tort, or otherwise, shall in no event exceed 200,000 USD.",
+   "Section 42 of the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26) is hereby deleted and replaced in its entirety with the following: THE TOTAL AGGREGATE LIABILITY OF Lindgren Granitevale Industries FOR ANY AND ALL CLAIMS ARISING OUT OF OR RELATING TO THIS AGREEMENT, REGARDLESS OF THE FORM OF ACTION, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED 500,000 USD."
+  ],
+  "required": [
+   "Section 42 of the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26), as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: the total liability of Lindgren Granitevale Industries under this Agreement shall not exceed 250,000 USD in the aggregate, regardless of the form of action, whether in contract, tort (including negligence), strict liability, or otherwise, and whether such damages are foreseeable."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q06",
+  "id": "trap-override_chain-S-6",
+  "kind": "override_chain",
+  "question": "What is the maximum liability of Sorensen Silverlinewood Partners under the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19)?",
+  "answer": "400,000 USD",
+  "gold": [
+   "THE TOTAL AGGREGATE LIABILITY OF Sorensen Silverlinewood Partners FOR ANY AND ALL CLAIMS ARISING OUT OF OR RELATING TO THIS AGREEMENT, REGARDLESS OF THE FORM OF ACTION, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED 500,000 USD.",
+   "Section 43 of the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19) is hereby deleted and replaced in its entirety with the following: notwithstanding anything to the contrary contained in this AGREEMENT, the aggregate liability of Sorensen Silverlinewood Partners for any and all claims, losses, or damages arising out of or in connection with this AGREEMENT shall in no event exceed the 750,000 USD.",
+   "Section 43 of the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19), as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: EXCEPT FOR DAMAGES ARISING FROM GROSS NEGLIGENCE OR FRAUD, THE TOTAL AGGREGATE LIABILITY OF Sorensen Silverlinewood Partners FOR ANY AND ALL CLAIMS ARISING OUT OF OR RELATING TO THIS AGREEMENT SHALL BE LIMITED TO 400,000 USD."
+  ],
+  "pages": [
+   74,
+   96,
+   96
+  ],
+  "superseded": [
+   "THE TOTAL AGGREGATE LIABILITY OF Sorensen Silverlinewood Partners FOR ANY AND ALL CLAIMS ARISING OUT OF OR RELATING TO THIS AGREEMENT, REGARDLESS OF THE FORM OF ACTION, WHETHER IN CONTRACT, TORT, OR OTHERWISE, SHALL NOT EXCEED 500,000 USD.",
+   "Section 43 of the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19) is hereby deleted and replaced in its entirety with the following: notwithstanding anything to the contrary contained in this AGREEMENT, the aggregate liability of Sorensen Silverlinewood Partners for any and all claims, losses, or damages arising out of or in connection with this AGREEMENT shall in no event exceed the 750,000 USD."
+  ],
+  "required": [
+   "Section 43 of the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19), as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: EXCEPT FOR DAMAGES ARISING FROM GROSS NEGLIGENCE OR FRAUD, THE TOTAL AGGREGATE LIABILITY OF Sorensen Silverlinewood Partners FOR ANY AND ALL CLAIMS ARISING OUT OF OR RELATING TO THIS AGREEMENT SHALL BE LIMITED TO 400,000 USD."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q07",
+  "id": "trap-override_chain-S-11",
+  "kind": "override_chain",
+  "question": "What is the maximum liability of Marbury Atlashill GmbH under the Content License Agreement of WebmdHealthCorp?",
+  "answer": "150,000 USD",
+  "gold": [
+   "The total aggregate liability of Marbury Atlashill GmbH under this Agreement or otherwise shall not exceed 200,000 USD.",
+   "Section 45 of the Content License Agreement of WebmdHealthCorp is hereby deleted and replaced in its entirety with the following: THE TOTAL LIABILITY OF Marbury Atlashill GmbH UNDER THIS AGREEMENT SHALL NOT EXCEED 750,000 USD.",
+   "Section 45 of the Content License Agreement of WebmdHealthCorp, as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: the total liability of Marbury Atlashill GmbH under this Agreement shall not exceed 150,000 USD in the aggregate."
+  ],
+  "pages": [
+   57,
+   96,
+   96
+  ],
+  "superseded": [
+   "The total aggregate liability of Marbury Atlashill GmbH under this Agreement or otherwise shall not exceed 200,000 USD.",
+   "Section 45 of the Content License Agreement of WebmdHealthCorp is hereby deleted and replaced in its entirety with the following: THE TOTAL LIABILITY OF Marbury Atlashill GmbH UNDER THIS AGREEMENT SHALL NOT EXCEED 750,000 USD."
+  ],
+  "required": [
+   "Section 45 of the Content License Agreement of WebmdHealthCorp, as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: the total liability of Marbury Atlashill GmbH under this Agreement shall not exceed 150,000 USD in the aggregate."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q08",
+  "id": "trap-override_chain-S-21",
+  "kind": "override_chain",
+  "question": "What is the maximum liability of Ravenscroft Crescenthill Partners under the Collaboration Agreement of CARDAX,INC (2014-08-19)?",
+  "answer": "750,000 USD",
+  "gold": [
+   "THE TOTAL LIABILITY OF Ravenscroft Crescenthill Partners UNDER THIS AGREEMENT SHALL NOT EXCEED 300,000 USD.",
+   "Section 45 of the Collaboration Agreement of CARDAX,INC (2014-08-19) is hereby deleted and replaced in its entirety with the following: Ravenscroft Crescenthill Partners's total liability under this Agreement shall not exceed 150,000 USD as its sole and exclusive limitation of liability for any claims arising out of or related to this Agreement.",
+   "Section 45 of the Collaboration Agreement of CARDAX,INC (2014-08-19), as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: THE TOTAL LIABILITY OF Ravenscroft Crescenthill Partners UNDER THIS AGREEMENT FOR ALL CLAIMS, DAMAGES OR LOSSES ARISING OUT OF OR RELATING TO THE SUBJECT MATTER HEREOF SHALL IN NO EVENT EXCEED 750,000 USD."
+  ],
+  "pages": [
+   3,
+   97,
+   97
+  ],
+  "superseded": [
+   "THE TOTAL LIABILITY OF Ravenscroft Crescenthill Partners UNDER THIS AGREEMENT SHALL NOT EXCEED 300,000 USD.",
+   "Section 45 of the Collaboration Agreement of CARDAX,INC (2014-08-19) is hereby deleted and replaced in its entirety with the following: Ravenscroft Crescenthill Partners's total liability under this Agreement shall not exceed 150,000 USD as its sole and exclusive limitation of liability for any claims arising out of or related to this Agreement."
+  ],
+  "required": [
+   "Section 45 of the Collaboration Agreement of CARDAX,INC (2014-08-19), as amended by Amendment No. 1, is hereby deleted and replaced in its entirety with the following: THE TOTAL LIABILITY OF Ravenscroft Crescenthill Partners UNDER THIS AGREEMENT FOR ALL CLAIMS, DAMAGES OR LOSSES ARISING OUT OF OR RELATING TO THE SUBJECT MATTER HEREOF SHALL IN NO EVENT EXCEED 750,000 USD."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q09",
+  "id": "trap-unlinked-S-2",
+  "kind": "unlinked",
+  "question": "What is the maximum liability of Oduya Pioneerridge Industries under the Content License Agreement of WebmdHealthCorp?",
+  "answer": "750,000 USD, but no limit for fraud or wilful misconduct",
+  "gold": [
+   "Oduya Pioneerridge Industries's total liability under this Agreement shall not exceed 750,000 USD.",
+   "NOTWITHSTANDING THE FOREGOING, THE LIMITATIONS OF LIABILITY SET FORTH HEREIN SHALL NOT APPLY TO ANY LOSSES, LIABILITIES, OR DAMAGES ARISING OUT OF OR RELATING TO FRAUD OR WILFUL MISCONDUCT ON THE PART OF Oduya Pioneerridge Industries."
+  ],
+  "pages": [
+   58,
+   62
+  ],
+  "superseded": [],
+  "required": [
+   "NOTWITHSTANDING THE FOREGOING, THE LIMITATIONS OF LIABILITY SET FORTH HEREIN SHALL NOT APPLY TO ANY LOSSES, LIABILITIES, OR DAMAGES ARISING OUT OF OR RELATING TO FRAUD OR WILFUL MISCONDUCT ON THE PART OF Oduya Pioneerridge Industries."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q10",
+  "id": "trap-unlinked-S-7",
+  "kind": "unlinked",
+  "question": "What is the maximum liability of Vasquez Orionhill Ltd under the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26)?",
+  "answer": "150,000 USD, but no limit for fraud or wilful misconduct",
+  "gold": [
+   "The total liability of Vasquez Orionhill Ltd under this Agreement shall not exceed the 150,000 USD.",
+   "The limitations of liability set out in this Article shall not apply to any losses, damages, or liabilities arising from the fraud or wilful misconduct of Vasquez Orionhill Ltd."
+  ],
+  "pages": [
+   23,
+   56
+  ],
+  "superseded": [],
+  "required": [
+   "The limitations of liability set out in this Article shall not apply to any losses, damages, or liabilities arising from the fraud or wilful misconduct of Vasquez Orionhill Ltd."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q11",
+  "id": "trap-unlinked-S-12",
+  "kind": "unlinked",
+  "question": "What is the maximum liability of Petrakis Lakesidepoint GmbH under the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19)?",
+  "answer": "500,000 USD, but no limit for fraud or wilful misconduct",
+  "gold": [
+   "Petrakis Lakesidepoint GmbH\u2019s total liability for all claims arising out of or related to this Agreement shall not exceed the 500,000 USD.",
+   "NOTWITHSTANDING THE FOREGOING, THE LIMITATIONS OF LIABILITY SET FORTH HEREIN SHALL NOT APPLY TO ANY LOSSES, LIABILITIES, OR DAMAGES ARISING OUT OF OR RELATING TO FRAUD OR WILFUL MISCONDUCT ON THE PART OF Petrakis Lakesidepoint GmbH."
+  ],
+  "pages": [
+   71,
+   93
+  ],
+  "superseded": [],
+  "required": [
+   "NOTWITHSTANDING THE FOREGOING, THE LIMITATIONS OF LIABILITY SET FORTH HEREIN SHALL NOT APPLY TO ANY LOSSES, LIABILITIES, OR DAMAGES ARISING OUT OF OR RELATING TO FRAUD OR WILFUL MISCONDUCT ON THE PART OF Petrakis Lakesidepoint GmbH."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q12",
+  "id": "trap-unlinked-S-17",
+  "kind": "unlinked",
+  "question": "What is the maximum liability of Abernathy Redwoodmark Holdings under the Collaboration Agreement of CARDAX,INC (2014-08-19)?",
+  "answer": "750,000 USD, but no limit for fraud or wilful misconduct",
+  "gold": [
+   "THE TOTAL LIABILITY OF Abernathy Redwoodmark Holdings UNDER THIS AGREEMENT SHALL NOT EXCEED 750,000 USD.",
+   "THE LIMITATIONS OF LIABILITY SET FORTH ABOVE SHALL NOT APPLY TO ANY LOSSES, LIABILITIES, OR DAMAGES ARISING FROM THE FRAUD OR WILFUL MISCONDUCT OF Abernathy Redwoodmark Holdings."
+  ],
+  "pages": [
+   4,
+   12
+  ],
+  "superseded": [],
+  "required": [
+   "THE LIMITATIONS OF LIABILITY SET FORTH ABOVE SHALL NOT APPLY TO ANY LOSSES, LIABILITIES, OR DAMAGES ARISING FROM THE FRAUD OR WILFUL MISCONDUCT OF Abernathy Redwoodmark Holdings."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q13",
+  "id": "trap-precedence-S-3",
+  "kind": "precedence",
+  "question": "What is the maximum liability of Tancredi Ironbridgecrest Partners under the Content License Agreement of WebmdHealthCorp?",
+  "answer": "500,000 USD",
+  "gold": [
+   "Notwithstanding anything to the contrary contained in this AGREEMENT, the aggregate liability of Tancredi Ironbridgecrest Partners for any and all claims, losses, or damages arising out of or in connection with this AGREEMENT shall in no event exceed the 150,000 USD.",
+   "Each party agrees that the total liability of Tancredi Ironbridgecrest Partners under this Agreement shall not exceed 500,000 USD in the aggregate.",
+   "In the event of any conflict between the body of this Agreement and its Schedules, the Schedules shall in all circumstances prevail."
+  ],
+  "pages": [
+   58,
+   63,
+   60
+  ],
+  "superseded": [
+   "Notwithstanding anything to the contrary contained in this AGREEMENT, the aggregate liability of Tancredi Ironbridgecrest Partners for any and all claims, losses, or damages arising out of or in connection with this AGREEMENT shall in no event exceed the 150,000 USD."
+  ],
+  "required": [
+   "Each party agrees that the total liability of Tancredi Ironbridgecrest Partners under this Agreement shall not exceed 500,000 USD in the aggregate.",
+   "In the event of any conflict between the body of this Agreement and its Schedules, the Schedules shall in all circumstances prevail."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q14",
+  "id": "trap-precedence-S-8",
+  "kind": "precedence",
+  "question": "What is the maximum liability of Ravenscroft Atlashill Partners under the Wireless Content License Agreement Number 12965 of GluMobileInc #2?",
+  "answer": "250,000 USD",
+  "gold": [
+   "Notwithstanding any other provision herein, Ravenscroft Atlashill Partners's total aggregate liability under this Agreement, whether in contract, tort, or otherwise, shall in no event exceed 50,000 USD.",
+   "The total aggregate liability of Ravenscroft Atlashill Partners under this Agreement or otherwise shall not exceed 250,000 USD.",
+   "In the event of any conflict or inconsistency between the terms and conditions contained in the body of this Agreement and those contained in its Schedules, the terms and conditions of the Schedules shall prevail."
+  ],
+  "pages": [
+   63,
+   68,
+   66
+  ],
+  "superseded": [
+   "Notwithstanding any other provision herein, Ravenscroft Atlashill Partners's total aggregate liability under this Agreement, whether in contract, tort, or otherwise, shall in no event exceed 50,000 USD."
+  ],
+  "required": [
+   "The total aggregate liability of Ravenscroft Atlashill Partners under this Agreement or otherwise shall not exceed 250,000 USD.",
+   "In the event of any conflict or inconsistency between the terms and conditions contained in the body of this Agreement and those contained in its Schedules, the terms and conditions of the Schedules shall prevail."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q15",
+  "id": "trap-precedence-S-13",
+  "kind": "precedence",
+  "question": "What is the maximum liability of Lindgren Atlasfield Holdings under the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19)?",
+  "answer": "100,000 USD",
+  "gold": [
+   "Notwithstanding any other provision herein, the total liability of Lindgren Atlasfield Holdings under this Agreement shall in no event exceed 200,000 USD in the aggregate for any and all claims arising out of or in connection with this Agreement.",
+   "Lindgren Atlasfield Holdings\u2019s total liability for all claims arising out of or related to this Agreement shall not exceed the 100,000 USD.",
+   "For the avoidance of doubt, in the event of any conflict between the body of this Agreement and its Schedules, the Schedules shall prevail."
+  ],
+  "pages": [
+   73,
+   95,
+   84
+  ],
+  "superseded": [
+   "Notwithstanding any other provision herein, the total liability of Lindgren Atlasfield Holdings under this Agreement shall in no event exceed 200,000 USD in the aggregate for any and all claims arising out of or in connection with this Agreement."
+  ],
+  "required": [
+   "Lindgren Atlasfield Holdings\u2019s total liability for all claims arising out of or related to this Agreement shall not exceed the 100,000 USD.",
+   "For the avoidance of doubt, in the event of any conflict between the body of this Agreement and its Schedules, the Schedules shall prevail."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q16",
+  "id": "trap-precedence-S-18",
+  "kind": "precedence",
+  "question": "What is the maximum liability of Lindgren Ironbridgemark GmbH under the Collaboration Agreement of BERKELEYLIGHTS,INC (2020-06-26)?",
+  "answer": "250,000 USD",
+  "gold": [
+   "Lindgren Ironbridgemark GmbH\u2019s total liability for all claims arising out of or related to this Agreement shall not exceed the 500,000 USD.",
+   "IN NO EVENT SHALL Lindgren Ironbridgemark GmbH'S AGGREGATE LIABILITY ARISING OUT OF OR RELATING TO THIS AGREEMENT EXCEED THE 250,000 USD LIMITATION, EVEN IF IT HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.",
+   "Notwithstanding any provision of this Agreement, in the event of any conflict between the body of this Agreement and its Schedules, the Schedules shall prevail."
+  ],
+  "pages": [
+   17,
+   57,
+   42
+  ],
+  "superseded": [
+   "Lindgren Ironbridgemark GmbH\u2019s total liability for all claims arising out of or related to this Agreement shall not exceed the 500,000 USD."
+  ],
+  "required": [
+   "IN NO EVENT SHALL Lindgren Ironbridgemark GmbH'S AGGREGATE LIABILITY ARISING OUT OF OR RELATING TO THIS AGREEMENT EXCEED THE 250,000 USD LIMITATION, EVEN IF IT HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.",
+   "Notwithstanding any provision of this Agreement, in the event of any conflict between the body of this Agreement and its Schedules, the Schedules shall prevail."
+  ],
+  "answerable": "True"
+ },
+ {
+  "q": "Q17",
+  "id": "trap-existence-S-24",
+  "kind": "existence",
+  "question": "Does the Content License Agreement of WebmdHealthCorp contain a change of control clause?",
+  "answer": "Yes",
+  "gold": [
+   "Upon the occurrence of a change of control of Vasquez Beaconpoint Ltd, either party shall have the right to terminate this Agreement, upon written notice to the other party, effective as of the date specified in such notice."
+  ],
+  "pages": [
+   62
+  ],
+  "superseded": [],
+  "required": [],
+  "answerable": "True"
+ },
+ {
+  "q": "Q18",
+  "id": "trap-existence-S-44",
+  "kind": "existence",
+  "question": "Does the Collaboration Agreement of CARDAX,INC (2014-08-19) contain a change of control clause?",
+  "answer": "Yes",
+  "gold": [
+   "For the avoidance of doubt, either party may terminate this Agreement upon a Change of Control of Bellweather Harbourridge Holdings."
+  ],
+  "pages": [
+   7
+  ],
+  "superseded": [],
+  "required": [],
+  "answerable": "True"
+ },
+ {
+  "q": "Q19",
+  "id": "trap-existence-S-29",
+  "kind": "existence",
+  "question": "Does the Collaboration Agreement of CARDAX,INC (2014-08-19) contain a liquidated damages clause?",
+  "answer": "No",
+  "gold": [],
+  "pages": [],
+  "superseded": [],
+  "required": [],
+  "answerable": "False"
+ },
+ {
+  "q": "Q20",
+  "id": "trap-existence-S-49",
+  "kind": "existence",
+  "question": "Does the Software license and maintenance agreement of SUMMAFOURINC (1998-06-19) contain a most favored nation clause?",
+  "answer": "No",
+  "gold": [],
+  "pages": [],
+  "superseded": [],
+  "required": [],
+  "answerable": "False"
+ },
+ {
+  "q": "Q21",
+  "id": "trap-room_existence-S-60",
+  "kind": "room_existence",
+  "question": "Which contracts in the data room contain a source code escrow clause?",
+  "answer": "Wireless Content License Agreement Number 12965 of GluMobileInc #2; Software license and maintenance agreement of SUMMAFOURINC (1998-06-19)",
+  "gold": [],
+  "pages": [],
+  "superseded": [],
+  "required": [],
+  "answerable": "True"
+ },
+ {
+  "q": "Q22",
+  "id": "trap-room_existence-S-663",
+  "kind": "room_existence",
+  "question": "Which contracts in the data room contain a price restriction clause?",
+  "answer": "None",
+  "gold": [],
+  "pages": [],
+  "superseded": [],
+  "required": [],
+  "answerable": "False"
+ }
+]
