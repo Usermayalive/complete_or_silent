@@ -58,23 +58,6 @@ def table(rows, widths, note=None, bold_last=False):
         items.append(Paragraph(note, small))
     S.append(KeepTogether(items)); S.append(Spacer(1, 6))
 
-# ------------------------------------------------------------------ cover
-S.append(Spacer(1, 3.2 * cm))
-P("Complete or Silent", title)
-P("Certified question answering over documents too long for any model", sub)
-P("Methodology and experimental report", sub)
-S.append(Spacer(1, 1.2 * cm))
-P("Status as of 11 December 2026", ParagraphStyle("d", parent=sub, fontSize=10))
-S.append(Spacer(1, 1.6 * cm))
-P("Team: Manas Vyas (112415121), Jaskaran Singh (112415090), Aniket Kadam (112415092), Khadija Reem (112415101)<br/>"
-  "Supervisor: Dr. Sumit Kumar Gupta<br/>Department of Computer Science and Engineering, IIIT Pune",
-  ParagraphStyle("n", parent=sub, fontSize=10, leading=15))
-S.append(Spacer(1, 2.2 * cm))
-P("Every number in this report was measured and logged in <font face='DV'>docs/READINGS.md</font> or in the run files under "
-  "<font face='DV'>eval/runs/</font> of the project repository. Results that still need model runs on the final code "
-  "are marked as such.", ParagraphStyle("x", parent=small, alignment=TA_CENTER, fontSize=8.6))
-S.append(PageBreak())
-
 # ------------------------------------------------------------------ summary
 P("1. Summary", h1)
 P("Systems that answer questions over very large documents, such as a data room of contracts, find a passage and answer "
@@ -363,7 +346,7 @@ P("Budget approved: $50–100 in total (plan in <font face='DV'>docs/PAID_RUNS_P
 
 def footer(c, d):
     c.saveState(); c.setFont("DV", 7.5); c.setFillColor(colors.HexColor("#666666"))
-    if d.page > 1:
+    if True:
         c.drawString(2 * cm, 1.2 * cm, "Complete or Silent — methodology and experimental report")
         c.drawRightString(A4[0] - 2 * cm, 1.2 * cm, f"Page {d.page}")
     c.restoreState()
